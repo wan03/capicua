@@ -36,6 +36,11 @@ export class Playback {
     this.speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
   }
 
+  /** False while a newer position is still on its way to the screen. */
+  get current(): boolean {
+    return this.queue.length === 0;
+  }
+
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);

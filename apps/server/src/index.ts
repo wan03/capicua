@@ -6,6 +6,7 @@ export { Table };
 export interface Env {
   TABLES: DurableObjectNamespace<Table>;
   CONNECTS: RateLimit;
+  NEW_TABLES: RateLimit;
   /** Tests only: forget everything in memory after each message, as hibernation would. */
   FORGET?: string;
   /** Tests only: how long an empty table is kept. */
@@ -34,7 +35,9 @@ export default {
     const origin = request.headers.get('Origin');
     if (origin && new URL(origin).host !== url.host) return new Response('wrong origin', { status: 403 });
     const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-    if (!env.STATS && !(await env.CONNECTS.limit({ key: ip })).success) return new Response('slow down', { status: 403 });
+    const limits = name === 'new' ? [env.CONNECTS, env.NEW_TABLES] : [env.CONNECTS];
+    const allowed = env.STATS || (await Promise.all(limits.map((l) => l.limit({ key: ip })))).every((x) => x.success);
+    if (!allowed) return new Response('slow down', { status: 403 });
 
     const code = name === 'new' ? newCode() : name;
     if (!CODE.test(code)) return new Response('not found', { status: 404 });

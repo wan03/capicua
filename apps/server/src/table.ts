@@ -12,6 +12,8 @@ interface Player {
   token: string;
   /** Ran out of time and has not moved since; their turns are kept short. */
   idle: boolean;
+  /** Sat down during a hand. A bot finishes it, so nobody can sit down to look at a second hand. */
+  waiting: boolean;
 }
 
 interface Data {
@@ -30,7 +32,7 @@ interface Data {
 }
 
 /** Kept on each socket. It survives hibernation without a database write. */
-interface Attached { seat: number; code: string; fresh: boolean; data: Data | null }
+interface Attached { seat: number; code: string; fresh: boolean; since: number; data: Data | null }
 
 const KEEP_SECONDS = 24 * 60 * 60;
 const ATTACH_MAX = 15_000;
@@ -55,16 +57,21 @@ export class Table extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (this.ctx.getWebSockets().length >= SOCKETS_MAX) return new Response('full', { status: 409 });
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return Response.json(this.env.STATS ? { rows: this.rows, size: JSON.stringify(this.load() ?? '').length } : { ok: true });
+      return Response.json(this.env.STATS ? { rows: this.rows, open: this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN).length, size: JSON.stringify(this.load() ?? '').length } : { ok: true });
     }
     const code = request.headers.get('X-Code')!;
     const fresh = request.headers.get('X-New') === '1';
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     const data = this.load();
+    // Connections that never sit down make way, so they cannot keep a player from coming back.
+    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+    if (open.length >= SOCKETS_MAX) {
+      const oldest = open.filter((ws) => attached(ws).seat < 0).sort((a, b) => attached(a).since - attached(b).since)[0];
+      oldest?.close(1013, 'too many connections');
+    }
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ seat: -1, code, fresh: fresh && !data, data: null } satisfies Attached);
+    server.serializeAttachment({ seat: -1, code, fresh: fresh && !data, since: Date.now(), data: null } satisfies Attached);
     // An unknown code is refused when the player asks to join: browsers are slow to report a
     // connection that is closed while it is still opening.
     return new Response(null, { status: 101, webSocket: client });
@@ -88,9 +95,10 @@ export class Table extends DurableObject<Env> {
     this.gone(ws);
   }
 
-  /** Runs a day after the last player left. */
+  /** Runs a day after the table opened or the last player left. */
   override async alarm(): Promise<void> {
-    if (this.connected() > 0) return;
+    // Looking again later, rather than when the last player leaves, also covers a server restart.
+    if (this.connected() > 0) return this.cleanUpLater();
     // Connections that never took a seat do not keep a table alive.
     for (const ws of this.ctx.getWebSockets()) ws.close(CLOSED.missing, 'missing');
     await this.ctx.storage.deleteAll();
@@ -162,6 +170,7 @@ export class Table extends DurableObject<Env> {
       if (!me.fresh || d) return ws.close(CLOSED.bad, 'cannot create');
       const seats = Array<Player | null>(msg.config.players).fill(null);
       this.data = { v: 0, code: me.code, config: msg.config, host: 0, seats, match: null, n: 0, log: [], deadline: null };
+      this.cleanUpLater();
       return this.seat(ws, this.data, 0, msg.name);
     }
     if (!d) return ws.close(CLOSED.missing, 'missing');
@@ -203,11 +212,14 @@ export class Table extends DurableObject<Env> {
 
   private seat(ws: WebSocket, d: Data, seat: number, name: string): void {
     const old = d.seats[seat];
-    const player: Player = { name: name || old?.name || `${seat + 1}`, token: old?.token ?? randomToken(), idle: false };
+    const player: Player = { name: name || old?.name || `${seat + 1}`, token: old?.token ?? randomToken(), idle: false,
+      waiting: old ? old.waiting : d.match?.phase === 'play' };
     d.seats[seat] = player;
     ws.serializeAttachment({ ...attached(ws), seat, fresh: false } satisfies Attached);
-    // Somebody is back, so the table is no longer waiting to be cleaned up.
-    if (this.connected() === 1) void this.ctx.storage.deleteAlarm();
+    // The clock ran while nobody was here to play against, so start the turn again.
+    if (d.deadline && this.connected() === 1) {
+      d.deadline = Date.now() + (d.match!.turn === seat ? d.config.turnSeconds : Math.min(AWAY_SECONDS, d.config.turnSeconds)) * 1000;
+    }
     this.save(d, !old);
     send(ws, { t: 'hi', seat, token: player.token });
     this.tell(d);
@@ -221,7 +233,8 @@ export class Table extends DurableObject<Env> {
     d.seats[from] = null;
     if (d.host === from) d.host = to;
     ws.serializeAttachment({ ...attached(ws), seat: to } satisfies Attached);
-    this.save(d, true);
+    // Not worth a database row: people may change their minds many times.
+    this.save(d, false);
     send(ws, { t: 'hi', seat: to, token: d.seats[to]!.token });
     this.tell(d);
   }
@@ -262,7 +275,7 @@ export class Table extends DurableObject<Env> {
     this.save(d, false);
     this.tell(d, ws);
     if (d.match?.phase === 'play' && d.match.turn === seat) {
-      this.broadcast(() => ({ t: 'steps', n: d.n, steps: [], left: timeLeft(d), auto: null }), ws);
+      this.broadcast(() => clock(d), ws);
     }
   }
 
@@ -296,7 +309,7 @@ export class Table extends DurableObject<Env> {
   /** Lets the bots answer, then sends everyone what happened, each from their own seat. */
   private advance(d: Data, steps: { events: GameEvent[]; state: State }[], auto: number | null): void {
     let s = d.match!;
-    while (s.phase === 'play' && !d.seats[s.turn]) {
+    while (s.phase === 'play' && (!d.seats[s.turn] || d.seats[s.turn]!.waiting)) {
       const step = applyMove(s, s.turn, chooseMove(viewFor(s, s.turn), d.config.level, cryptoRand));
       steps.push(step);
       s = step.state;
@@ -316,8 +329,10 @@ export class Table extends DurableObject<Env> {
       d.deadline = null;
     }
     // One row per hand: if every connection were lost at once, the table goes back to the last score.
+    const joining = s.phase === 'play' ? [] : d.seats.flatMap((p, i) => (p?.waiting ? [i] : []));
+    for (const i of joining) d.seats[i]!.waiting = false;
     this.save(d, s.phase !== 'play');
-    this.broadcast((seat) => ({
+    this.broadcast((seat) => joining.includes(seat) ? this.position(d, seat) : d.seats[seat]?.waiting ? clock(d) : ({
       t: 'steps', n: d.n, left: timeLeft(d), auto,
       steps: steps.map((x): Step => ({ events: redact(x.events, seat), view: viewFor(x.state, seat) })),
     }));
@@ -350,14 +365,20 @@ export class Table extends DurableObject<Env> {
   }
 
   private sync(ws: WebSocket, d: Data, seat: number): void {
-    if (d.match) send(ws, { t: 'sync', n: d.n, view: viewFor(d.match, seat), log: d.log, left: timeLeft(d) });
+    if (d.match) send(ws, d.seats[seat]?.waiting ? clock(d) : this.position(d, seat));
+  }
+  private position(d: Data, seat: number): ToClient {
+    return { t: 'sync', n: d.n, view: viewFor(d.match!, seat), log: d.log, left: timeLeft(d) };
   }
 }
 
 const attached = (ws: WebSocket): Attached =>
-  (ws.deserializeAttachment() as Attached | null) ?? { seat: -1, code: '', fresh: false, data: null };
+  (ws.deserializeAttachment() as Attached | null) ?? { seat: -1, code: '', fresh: false, since: 0, data: null };
 
 const timeLeft = (d: Data): number | null => (d.deadline === null ? null : Math.max(0, d.deadline - Date.now()));
+
+/** Only the turn number and the time left, so any browser can say when time is up. */
+const clock = (d: Data): ToClient => ({ t: 'steps', n: d.n, steps: [], left: timeLeft(d), auto: null });
 
 function send(ws: WebSocket, msg: ToClient): void {
   try {

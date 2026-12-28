@@ -86,7 +86,7 @@ const tests = {
     }
   },
   async 'bad settings are refused'() {
-    for (const c of [config('nope'), config('dominicano', 3), config('block', 4, { options: { target: 3 } }), config('block', 4, { turnSeconds: 1 }), config('block', 4, { level: 'x' })]) {
+    for (const c of [config('nope'), config('dominicano', 3), { ...config('block'), players: undefined }, config('block', 4, { options: { target: 3 } }), config('block', 4, { turnSeconds: 1 }), config('block', 4, { level: 'x' })]) {
       const x = new Client(BASE, 'new');
       await x.open;
       x.send({ t: 'create', name: 'x', config: c });
@@ -187,11 +187,57 @@ const tests = {
     await refused('ZZZZZZ');
     expect(Date.now() - from < 3000, `closing took ${Date.now() - from} ms`);
   },
-  async 'one table takes a dozen connections at most'() {
-    const [host] = await table(BASE, config('block'), 1);
-    const more = Array.from({ length: 11 }, () => new Client(BASE, host.code));
-    await Promise.all(more.map((c) => c.open));
-    expect((await fetch(`${BASE}/ws/${host.code}`)).status === 409, 'a thirteenth was let in');
+  async 'idle connections make way for players'() {
+    const all = await table(BASE, config('block'), 2);
+    await start(all);
+    for (let i = 0; i < 14; i++) {
+      const c = new Client(BASE, all[0].code);
+      await c.open;
+    }
+    all[1].ws.close();
+    await all[1].done;
+    const back = new Client(BASE, all[0].code);
+    await back.open;
+    back.send({ t: 'join', name: 'P1', token: all[1].token });
+    await back.until((c) => c.view, 'the seat');
+    expect(all[0].closed === null, 'a seated player was dropped');
+    const { open } = await stats(all[0].code);
+    expect(open === 12, `${open} connections are open`);
+  },
+  async 'someone who sits down during a hand sees nothing until the next one'() {
+    const all = await table(BASE, config('mexicano'), 2);
+    await start(all);
+    const late = new Client(BASE, all[0].code);
+    await late.open;
+    late.send({ t: 'join', name: 'x' });
+    await late.until((c) => c.n !== undefined, 'the clock');
+    expect(!late.view, 'a hand was shown to a newcomer');
+    all.forEach((c) => c.autoplay());
+    await late.until((c) => c.view, 'the end of the hand', 20_000);
+    expect(late.view.phase !== 'play', 'a live hand was shown to a newcomer');
+    late.autoplay();
+    await late.until((c) => c.view.phase === 'play' && c.view.turn === c.seat, 'a turn of their own', 20_000);
+  },
+  async 'coming back to an empty table gives you your full turn'() {
+    const [c] = await table(BASE, config('block', 2, { turnSeconds: 15 }), 1);
+    await start([c]);
+    await c.until((x) => x.view.phase === 'play' && x.view.turn === x.seat, 'a turn');
+    await new Promise((r) => setTimeout(r, 2000));
+    c.ws.close();
+    await c.done;
+    const back = new Client(BASE, c.code);
+    await back.open;
+    back.send({ t: 'join', name: 'Ana', token: c.token });
+    await back.until((x) => x.view, 'the table');
+    expect(back.left > 14_000, `only ${back.left} ms left`);
+  },
+  async 'changing seats writes nothing'() {
+    const [c] = await table(BASE, config('block'), 1);
+    const before = (await stats(c.code)).rows;
+    for (let i = 0; i < 40; i++) c.send({ t: 'sit', seat: i % 2 ? 0 : 1 });
+    c.send('ping');
+    await c.until((x) => x.pong && x.frames.filter((f) => f.m.t === 'hi').length === 41, 'the changes');
+    expect((await stats(c.code)).rows === before, 'rows were written');
   },
   async 'reactions, heartbeat and flood'() {
     const all = await table(BASE, config('batida'), 2);

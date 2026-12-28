@@ -87,7 +87,9 @@ export function OnlineScreen(p: {
   if (status === 'offline') return <Notice t={t} title={t.offlineTitle} body={t.offlineBody} onBots={p.onBots} onHome={p.onHome} onRetry={p.onRetry} />;
   if (status === 'missing' || status === 'full' || status === 'elsewhere' || status === 'broken') {
     const text = { missing: t.tableMissing, full: t.tableFull, elsewhere: t.otherTab, broken: t.brokenTable }[status];
-    return <Notice t={t} title={text} onHome={p.onHome} onRetry={status === 'elsewhere' || status === 'broken' ? p.onRetry : undefined} />;
+    return <Notice t={t} title={text} onHome={p.onHome} onRetry={status === 'elsewhere' ? p.onRetry
+      // Usually an old copy of the page talking to a newer server.
+      : status === 'broken' ? () => location.reload() : undefined} />;
   }
   if (!table) return <main class="setup" aria-busy="true"><h1 class="calm">{t.connecting}…</h1></main>;
   if (table.started && playback) return <OnlineMatch {...p} playback={playback} onLeave={leave} />;
@@ -144,12 +146,13 @@ function Lobby({ t, lang, online, onLeave }: { t: Text; lang: Lang; online: Onli
           <li key={i} class={rules.teams ? `team-${i % 2}` : ''}>
             {rules.teams && <span class="team">{i % 2 === online.seat % 2 ? t.us : t.them}</span>}
             {s ? <b>{s.name}{i === table.host && <small> {t.host}</small>}{s.away && <small> {t.away}</small>}</b> : <span class="empty">{t.emptySeat}</span>}
-            {!s && <button class="small" onClick={() => online.sit(i)}>{t.takeSeat}</button>}
+            {!s && !table.started && <button class="small" onClick={() => online.sit(i)}>{t.takeSeat}</button>}
           </li>
         ))}
       </ol>
       <div class="actions">
-        {host ? <button class="main" onClick={() => online.start()}>{t.start}</button> : <p class="waiting" role="status">{t.waitingHost}</p>}
+        {table.started ? <p class="waiting" role="status">{t.joinNextHand}</p>
+          : host ? <button class="main" onClick={() => online.start()}>{t.start}</button> : <p class="waiting" role="status">{t.waitingHost}</p>}
       </div>
       <h2>{t.howItWorks}</h2>
       <p class="facts">{t.timer}: {t.seconds(config.turnSeconds)}. {t.bots}: {config.level === 'easy' ? t.easy : t.normal}.</p>

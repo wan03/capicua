@@ -16,6 +16,7 @@ function parseConfig(x: unknown): Config | null {
   const { players, level, turnSeconds } = x;
   if (level !== 'easy' && level !== 'normal') return null;
   if (!TURN_SECONDS.includes(turnSeconds as 30)) return null;
+  if (![2, 3, 4].includes(players as number)) return null;
   try {
     buildRules(x.game, players as number, x.options);
   } catch {

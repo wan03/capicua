@@ -63,7 +63,7 @@ An item is ticked only after its check has actually been run and passed.
 ### 4. Ready to give away
 - [x] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence
 - [x] 4.2 CI: types, tests, build
-- [ ] 4.3 Security and code review of the whole tree; findings fixed
+- [x] 4.3 Security and code review of the whole tree; findings fixed
 - [ ] 4.4 Clean clone: install, test, build, run
 
 ### Needs J

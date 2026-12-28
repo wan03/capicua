@@ -58,15 +58,18 @@ export class OnlineTable {
   // --- Actions -----------------------------------------------------------------------------
 
   move(move: Move): void {
-    // One answer per turn, however many times the screen is tapped.
-    if (this.answered === this.n) return;
+    // One answer per turn, and only to the position on screen.
+    if (this.answered === this.n || !this.playback?.current) return;
     this.answered = this.n;
     this.send({ t: 'move', n: this.n, move });
+    // Finds out within seconds if the connection died without saying so.
+    this.ping();
   }
   next(): void {
-    if (this.answered === this.n) return;
+    if (this.answered === this.n || !this.playback?.current) return;
     this.answered = this.n;
     this.send({ t: 'next', n: this.n });
+    this.ping();
   }
   start(): void { this.send({ t: 'start' }); }
   sit(seat: number): void { this.send({ t: 'sit', seat }); }
@@ -74,7 +77,8 @@ export class OnlineTable {
 
   leave(): void {
     this.send({ t: 'leave' });
-    if (this.code) localStorage.removeItem(tokenKey(this.code));
+    // Without a connection the table never hears it, so keep the seat for the link to return to.
+    if (this.code && this.ws?.readyState === WebSocket.OPEN) localStorage.removeItem(tokenKey(this.code));
     this.stop();
   }
   /** Drops the connection but keeps the seat. */
@@ -131,7 +135,6 @@ export class OnlineTable {
     const status = await fetch(path, { cache: 'no-store' }).then((r) => r.status, () => 0);
     if (this.stopped) return;
     if (status === 429 || status === 503) this.set('quota');
-    else if (status === 409) this.set('full');
     else if (status === 0 && this.tries >= 3 && !this.playback) this.set('offline');
     else this.retry();
   }
