@@ -64,7 +64,7 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence
 - [x] 4.2 CI: types, tests, build
 - [x] 4.3 Security and code review of the whole tree; findings fixed
-- [ ] 4.4 Clean clone: install, test, build, run
+- [x] 4.4 Clean clone: install, test, build, run
 
 ### Needs J
 - [ ] Create the empty public repo `wan03/capicua` (the token here cannot create repos), then OK the push
