@@ -121,6 +121,9 @@ const latinOptions: OptionSpec = {
   redealDoubles: [0, 5],
 };
 
+/** Three or four people on their own play to 61, once around a cribbage board. */
+const cribbage = (r: Rules): number => (r.players > 2 && !r.teams ? 61 : 100);
+
 export const GAMES: Record<GameId, Game> = {
   dominicano: {
     counts: [4],
@@ -129,14 +132,14 @@ export const GAMES: Record<GameId, Game> = {
   },
   boricua200: {
     counts: [4],
-    rules: { target: 200 },
+    rules: { target: 200, tieLead: 'highestDouble' },
     // The pass bonus belongs to the version counted in tens.
     fit: (r) => (r.passFirst ? { passNext: 10, rounding: 'down10' } : {}),
     options: { ...latinOptions, passFirst: [0, 20] },
   },
   boricua500: {
     counts: [4],
-    rules: { target: 500, capicua: 100, capicuaSameEnds: true, chuchazo: 100, firstHands: PR_FIRST },
+    rules: { target: 500, tieLead: 'highestDouble', capicua: 100, capicuaSameEnds: true, chuchazo: 100, firstHands: PR_FIRST },
     options: {
       target: [500], blockedBy: ['team', 'blocker'], blockedTie: TIES, capicua: [0, 50, 100],
       capicuaSameEnds: BOOL, chuchazo: [0, 50, 100], bonusCanWin: BOOL, redealDoubles: [0, 5],
@@ -179,7 +182,7 @@ export const GAMES: Record<GameId, Game> = {
       teams: false, direction: 'cw', firstLead: 'random', winLead: 'rotate', blockedLead: 'rotate',
       handScore: 'losersMinusOwn', blockedBy: 'player',
     },
-    fit: (r) => ({ handSize: r.players === 2 ? 7 : 5 }),
+    fit: (r) => ({ handSize: r.players === 2 ? 7 : 5, target: cribbage(r) }),
     options: {
       teams: BOOL, target: [50, 61, 100, 150], winLead: ['rotate', 'winner'],
       firstLead: ['random', 'highestDouble'],
@@ -191,7 +194,7 @@ export const GAMES: Record<GameId, Game> = {
       teams: false, direction: 'cw', draw: 'forced', reserve: 2, firstLead: 'random',
       winLead: 'rotate', blockedLead: 'rotate', handScore: 'losersMinusOwn', blockedBy: 'player',
     },
-    fit: (r) => ({ handSize: r.players === 4 ? 6 : 7 }),
+    fit: (r) => ({ handSize: r.players === 4 ? 6 : 7, target: cribbage(r) }),
     options: {
       teams: BOOL, target: [50, 61, 100, 150], draw: ['forced', 'optional'], reserve: [0, 1, 2],
       winLead: ['rotate', 'winner'], firstLead: ['random', 'highestDouble'],
@@ -292,5 +295,7 @@ export function buildRules(id: GameId, players?: number, overrides: Overrides = 
   }
   const base = { ...latin, ...game.rules, players: count, ...overrides } as Rules;
   if (count !== 4) base.teams = false;
+  // A table that chooses who leads means it for blocked hands too.
+  if (overrides.winLead !== undefined) base.blockedLead = base.winLead;
   return { ...base, ...game.fit?.(base), ...overrides, teams: base.teams } as Rules;
 }

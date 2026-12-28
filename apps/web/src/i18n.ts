@@ -151,6 +151,7 @@ const en = {
     tieStake: 'Hand after a tie',
   } as Partial<Record<keyof Rules, string>>,
   optionValues: {
+    redealDoubles: { 0: 'Never' },
     handScore: { all: 'All four hands', losers: "Only the losers'" },
     winLead: { winner: 'The winner', rotate: 'The next player' },
     firstLead: { random: 'By lot', highestDouble: 'Highest double' },
@@ -167,7 +168,7 @@ type Text = typeof en;
 
 const es: Text = {
   tagline: 'Dominó gratis para todo el mundo. Sin cuenta y sin anuncios.',
-  hero: 'Capicúa es cuando la última ficha sirve por las dos puntas.',
+  hero: 'Capicúa es cuando la última ficha pega por las dos puntas.',
   pickGame: 'Elige un juego',
   continueMatch: 'Seguir tu partida',
   joinTitle: '¿Tienes un código de mesa?',
@@ -278,8 +279,8 @@ const es: Text = {
   startPage: 'Inicio',
   reactions: { nice: '¡Buena!', capicua: '¡Capicúa!', pass: 'Paso…', wow: '¡Wao!', haha: '¡Ja, ja!', hurry: '¡Dale!' },
   kinds: {
-    hand: 'Mano', ends: 'Puntas', out: 'Se fue', capicua: 'Capicúa', chuchazo: 'Chuchazo (se fue con el 0-0)',
-    doubleOut: 'Se fue con un doble', paseCorrido: 'Pase corrido', paseSalida: 'Pase de salida',
+    hand: 'Mano', ends: 'Puntas', out: 'Terminó', capicua: 'Capicúa', chuchazo: 'Chuchazo (terminó con el 0-0)',
+    doubleOut: 'Terminó con un doble', paseCorrido: 'Pase corrido', paseSalida: 'Pase de salida',
     pass: 'Los hizo pasar', firstHand: 'Premio de primeras manos', penalty: 'Fichas propias',
   },
   games: {
@@ -293,10 +294,10 @@ const es: Text = {
     cubano: ['Cubano', 'Cuba y Miami', 'Doble nueve, diez fichas cada uno, quince fuera.'],
     jamaican: ['Jamaiquino', 'Jamaica', 'Gana seis manos seguidas. Si pierdes una, empiezas de cero.'],
     haitian: ['Haitiano', 'Haití', 'El primero que llegue a cuatro. El dekabès vale doble.'],
-    batida: ['Batida', 'Brasil', 'El primero que llegue a seis. Vale según cómo te vayas.'],
+    batida: ['Batida', 'Brasil', 'El primero que llegue a seis. Los puntos dependen de cómo termines.'],
     ponta5: ['Ponta de 5', 'Amazonas, Brasil', 'Puntos cuando las puntas suman un múltiplo de cinco.'],
-    block: ['Bloqueo', 'Todo el mundo', 'El más sencillo. Si no puedes jugar, pasas.'],
-    draw: ['Robar', 'Todo el mundo', 'Si no puedes jugar, robas hasta poder.'],
+    block: ['Bloqueo', 'En todas partes', 'El más sencillo. Si no puedes jugar, pasas.'],
+    draw: ['Robar', 'En todas partes', 'Si no puedes jugar, robas hasta poder.'],
     allFives: ['All Fives', 'Estados Unidos', 'También llamado Muggins. Múltiplos de cinco en cuatro puntas.'],
     sniff: ['Sniff', 'Estados Unidos', 'Como All Fives, y el primer doble sigue contando.'],
     fivesThrees: ['Cincos y treses', 'Pubs británicos', 'Suma cincos y treses, y cae justo en 61.'],
@@ -304,14 +305,16 @@ const es: Text = {
   optionNames: {
     teams: 'Jugar en parejas', target: 'Se juega a', handScore: 'Fichas que cuentan', winLead: 'Quién sale en la siguiente mano',
     firstLead: 'Quién sale en la primera mano', blockedBy: 'Quién gana un tranque', blockedTie: 'Tranque empatado',
-    capicua: 'Capicúa', capicuaSameEnds: 'Capicúa también con las dos puntas iguales', chuchazo: 'Chuchazo (irse con el 0-0)',
-    doubleOut: 'Irse con un doble', paseCorrido: 'Pase corrido', paseSalida: 'Pase de salida',
+    capicua: 'Capicúa', capicuaSameEnds: 'Capicúa también con las dos puntas iguales', chuchazo: 'Chuchazo (terminar con el 0-0)',
+    doubleOut: 'Terminar con un doble', paseCorrido: 'Pase corrido', paseSalida: 'Pase de salida',
     passFirst: 'Hacer pasar al siguiente', bonusCanWin: 'Se puede ganar con un premio',
     redealDoubles: 'Repartir de nuevo con estos dobles', draw: 'Robar', reserve: 'Fichas que se quedan en el pozo',
-    exact: 'Caer justo en la meta', outBonus: 'Punto por irse', keyBone: 'Punto extra por la ficha clave',
+    exact: 'Caer justo en la meta', outBonus: 'Punto por terminar', keyBone: 'Punto extra por la ficha clave',
     cedeLead: 'Puedes dejar salir a tu compañero', tieStake: 'Mano después de un empate',
   },
   optionValues: {
+    redealDoubles: { 0: 'Nunca' },
+    reserve: { 0: 'Ninguna' },
     handScore: { all: 'Las de los cuatro', losers: 'Solo las de los perdedores' },
     winLead: { winner: 'Quien ganó', rotate: 'El siguiente jugador' },
     firstLead: { random: 'Al azar', highestDouble: 'El doble más alto' },
@@ -332,6 +335,8 @@ export function detectLang(): Lang {
   if (saved === 'en' || saved === 'es') return saved;
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
+
+const list = (n: number[], and: string): string => `${n.slice(0, -1).join(', ')} ${and} ${n.at(-1)}`;
 
 /** Writes the rules of a table as short sentences, from the same data the engine plays by. */
 export function describeRules(r: Rules, lang: Lang): string[] {
@@ -354,6 +359,18 @@ export function describeRules(r: Rules, lang: Lang): string[] {
   out.push((r.firstLead === 'highestDouble'
     ? say('The highest double opens the first hand.', 'El doble más alto abre la primera mano.')
     : say('The first lead is drawn by lot.', 'La primera salida es al azar.')) + ' ' + later);
+  if (r.blockedLead !== r.winLead) out.push(r.blockedLead === 'random'
+    ? say('After a blocked hand, the lead is drawn by lot again.', 'Después de un tranque, la salida vuelve a ser al azar.')
+    : say('After a blocked hand, the highest double leads.', 'Después de un tranque sale el doble más alto.'));
+  if (r.goal === 'streak' && r.streakReset === 'both') out.push(say('When a loss wipes out the score, the highest double leads.', 'Cuando una derrota borra los puntos, sale el doble más alto.'));
+  if ((r.blockedTie === 'none' || r.blockedTie === 'split') && r.tieLead !== r.blockedLead) out.push({
+    rotate: say('After a tie, the next player leads.', 'Después de un empate sale el siguiente jugador.'),
+    same: say('After a tie, the same player leads again.', 'Después de un empate vuelve a salir el mismo jugador.'),
+    highestDouble: say('After a tie, the highest double leads.', 'Después de un empate sale el doble más alto.'),
+    random: say('After a tie, the lead is drawn by lot.', 'Después de un empate, la salida es al azar.'),
+    otherTeam: say('After a tie, the team that did not lead opens, with its lightest hand.', 'Después de un empate sale la pareja que no había salido, con el jugador que tenga menos puntos.'),
+    winner: '',
+  }[r.tieLead]);
   if (r.cedeLead) out.push(say('The winner may let their partner lead instead.', 'Quien ganó puede dejar que salga su compañero.'));
 
   if (r.draw === 'none') out.push(say('If you have a tile that fits, you must play it. If not, you pass.', 'Si tienes una ficha que sirve, tienes que jugarla. Si no, pasas.'));
@@ -373,21 +390,21 @@ export function describeRules(r: Rules, lang: Lang): string[] {
   const scores: Record<Rules['handScore'], string> = {
     all: say('The winners score the pips on every tile left, their own included.', 'Los ganadores suman los puntos de todas las fichas que quedan, también las suyas.'),
     losers: say('The winners score the pips left in the other hands.', 'Los ganadores suman los puntos que les quedan a los demás.'),
-    losersMinusOwn: say('The winner scores the pips left in the other hands, minus their own.', 'El ganador suma los puntos que les quedan a los demás, menos los suyos.'),
+    losersMinusOwn: say('The winner scores the pips left in the other hands, minus their own, and never less than zero.', 'El ganador suma los puntos que les quedan a los demás, menos los suyos, y nunca menos de cero.'),
     units: r.keyBone ? say('Winning a hand is worth 1.', 'Ganar una mano vale 1.')
       : say(`Going out is worth ${r.units[0]}; with a double, ${r.units[1]}; with a tile that fits both ends, ${r.units[2]}; with a double that fits both ends, ${r.units[3]}. A blocked hand is worth 1.`,
-        `Irte vale ${r.units[0]}; con un doble, ${r.units[1]}; con una ficha que sirve por las dos puntas, ${r.units[2]}; con un doble que sirve por las dos puntas, ${r.units[3]}. Un tranque vale 1.`),
+        `Terminar vale ${r.units[0]}; con un doble, ${r.units[1]}; con una ficha que pega por las dos puntas, ${r.units[2]}; con un doble que pega por las dos puntas, ${r.units[3]}. Un tranque vale 1.`),
     ownPenalty: say('When the hand ends, everyone loses the pips left in their own hand.', 'Al terminar la mano, cada uno pierde los puntos que le quedan.'),
     none: say('Tiles left in hand are worth nothing.', 'Las fichas que quedan no valen nada.'),
   };
   out.push(scores[r.handScore]);
-  if (r.keyBone) out.push(say('Going out with the only tile in the game that could still be played is worth 2.', 'Irte con la única ficha que todavía se podía jugar vale 2.'));
+  if (r.keyBone) out.push(say('It is worth 2 if your last tile was the only one left that could be played, fits both ends and is not a double.', 'Vale 2 si tu última ficha era la única que todavía se podía jugar, pega por las dos puntas y no es doble.'));
   if (r.tieStake === 2) out.push(say('The hand after a tied hand is worth double.', 'La mano después de un empate vale doble.'));
   if (r.rounding === 'nearest5') out.push(say('Pips are rounded to the nearest five.', 'Los puntos se redondean al cinco más cercano.'));
   if (r.rounding === 'down5') out.push(say('Pips are rounded down to a multiple of five.', 'Los puntos se redondean hacia abajo a un múltiplo de cinco.'));
   if (r.rounding === 'down10') out.push(say('Pips are rounded down to a multiple of ten.', 'Los puntos se redondean hacia abajo a un múltiplo de diez.'));
 
-  if (r.handScore !== 'none') {
+  if (r.handScore !== 'none' && r.handScore !== 'ownPenalty') {
     const by = !r.teams ? say('A blocked hand goes to the player with the fewest pips.', 'Un tranque lo gana quien tenga menos puntos.')
       : { team: say('A blocked hand goes to the team with fewer pips.', 'Un tranque lo gana la pareja con menos puntos.'),
           player: say('A blocked hand goes to the team of the player with the fewest pips.', 'Un tranque lo gana la pareja del jugador con menos puntos.'),
@@ -399,25 +416,28 @@ export function describeRules(r: Rules, lang: Lang): string[] {
   }
 
   const bonus = (n: number, e: string, s: string) => n && out.push(say(`${e}: ${n}.`, `${s}: ${n}.`));
-  bonus(r.outBonus, 'Point for going out', 'Punto por irte');
+  bonus(r.outBonus, r.teams ? 'Point when both partners are out' : 'Point for going out', r.teams ? 'Punto cuando los dos compañeros se quedan sin fichas' : 'Punto por terminar');
   bonus(r.capicua, r.capicuaSameEnds ? 'Capicúa, a last tile (not a double) that fits both ends' : 'Capicúa, a last tile (not a double) that fits two different ends',
-    r.capicuaSameEnds ? 'Capicúa, una última ficha (que no sea doble) que sirve por las dos puntas' : 'Capicúa, una última ficha (que no sea doble) que sirve por dos puntas distintas');
-  bonus(r.chuchazo, 'Chuchazo, going out with 0-0', 'Chuchazo, irte con el 0-0');
-  bonus(r.doubleOut, 'Going out with a double', 'Irte con un doble');
+    r.capicuaSameEnds ? 'Capicúa, una última ficha (que no sea doble) que pega por las dos puntas' : 'Capicúa, una última ficha (que no sea doble) que pega por dos puntas distintas');
+  bonus(r.chuchazo, 'Chuchazo, going out with 0-0', 'Chuchazo, terminar con el 0-0');
+  bonus(r.doubleOut, 'Going out with a double', 'Terminar con un doble');
   bonus(r.paseCorrido, 'Pase corrido, when the other three pass and you play again', 'Pase corrido, cuando los otros tres pasan y juegas otra vez');
   bonus(r.paseSalida, 'Pase de salida, when the opening tile makes the next player pass but not your partner', 'Pase de salida, cuando la primera ficha hace pasar al siguiente pero no a tu compañero');
   if (r.passFirst) out.push(r.passFirst === r.passNext
     ? say(`Making the next player pass: ${r.passFirst}.`, `Hacer pasar al siguiente: ${r.passFirst}.`)
     : say(`Making the next player pass: ${r.passFirst} the first time in the match, then ${r.passNext}.`, `Hacer pasar al siguiente: ${r.passFirst} la primera vez en la partida y después ${r.passNext}.`));
-  if (r.firstHands.length) out.push(say(`Winning hands 1 to 4 pays ${r.firstHands.join(', ')} extra, unless the hand is blocked.`, `Ganar las manos 1 a 4 paga ${r.firstHands.join(', ')} más, si no hay tranque.`));
+  if (r.passFirst && r.paseCorrido) out.push(say('Making all three pass pays only the pase corrido.', 'Si pasan los tres, solo se paga el pase corrido.'));
+  if (r.firstHands.length) out.push(say(`Winning hands 1 to 4 pays ${list(r.firstHands, 'and')} extra, unless the hand is blocked.`, `Ganar las manos 1 a 4 paga ${list(r.firstHands, 'y')} más, si no hay tranque.`));
   const hasBonus = r.capicua || r.chuchazo || r.paseCorrido || r.paseSalida || r.passFirst || r.doubleOut;
   if (hasBonus && !r.bonusCanWin) out.push(say('A bonus that would reach the target is not counted.', 'Un premio que haría llegar a la meta no cuenta.'));
 
   if (r.goal === 'streak') out.push(r.streakReset === 'both'
-    ? say(`Win ${r.target} points in a row to win the match. Lose a hand and both sides go back to zero.`, `Gana ${r.target} puntos seguidos para ganar la partida. Si pierdes una mano, los dos lados vuelven a cero.`)
+    ? say(`Win ${r.target} points in a row to win the match. Lose a hand and both sides go back to zero.`, `Gana ${r.target} puntos seguidos para ganar la partida. Si pierdes una mano, las dos parejas vuelven a cero.`)
     : say(`First to ${r.target} wins the match. Whoever loses a hand goes back to zero.`, `Gana la partida quien llegue a ${r.target}. Quien pierde una mano vuelve a cero.`));
   else out.push(r.exact
     ? say(`First to land exactly on ${r.target} wins. Points that would go over are not counted.`, `Gana quien caiga justo en ${r.target}. Los puntos que se pasan no cuentan.`)
-    : say(`First to ${r.target} wins the match${r.winCheck === 'immediate' ? ', even in the middle of a hand' : ''}.`, `Gana la partida quien llegue a ${r.target}${r.winCheck === 'immediate' ? ', aunque sea en medio de una mano' : ''}.`));
+    : r.winCheck === 'immediate'
+      ? say(`First to ${r.target} wins the match, even in the middle of a hand.`, `Gana la partida quien llegue a ${r.target}, aunque sea en medio de una mano.`)
+      : say(`The match ends after a hand that leaves someone with ${r.target} or more. The higher score wins.`, `La partida termina después de una mano en la que alguien tenga ${r.target} o más. Gana quien tenga más puntos.`));
   return out;
 }

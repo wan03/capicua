@@ -235,7 +235,7 @@ function playTile(s: State, seat: number, t: Tile, arm: ArmIndex, events: GameEv
   const fits = !r.exact || s.scores[side]! + ends + bonus <= r.target;
   award(s, events, side, ends, 'ends', fits);
   award(s, events, side, bonus, 'out', fits);
-  if (r.winCheck === 'immediate' && reached(s, side)) return endHand(s, events, 'target', seat, finish);
+  if (r.winCheck === 'immediate' && reached(s, side) && s.scores.every((x, i) => i === side || x < s.scores[side]!)) return endHand(s, events, 'target', seat, finish);
 
   if (out) return endHand(s, events, 'out', seat, finish);
   s.turn = next(r, seat);
@@ -386,8 +386,10 @@ function endHand(s: State, events: GameEvent[], how: HandResult['how'], outSeat:
 
   const top = Math.max(...s.scores);
   const leaders = s.scores.flatMap((x, i) => (x === top ? [i] : []));
-  if (top >= r.target && leaders.length === 1) {
-    const winner = leaders[0]!;
+  // Two players level on an exact target cannot score again, so the next hand one of them wins decides.
+  const level = r.exact && leaders.length > 1 && leaders.every((x) => s.before[x] === top);
+  if (top >= r.target && (leaders.length === 1 || (level && side !== null && leaders.includes(side)))) {
+    const winner = leaders.length === 1 ? leaders[0]! : side!;
     const beaten = r.goal === 'streak' ? s.handsWon : s.scores;
     s.phase = 'matchOver';
     s.winner = winner;

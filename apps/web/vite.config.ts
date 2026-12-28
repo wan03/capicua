@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Writes the service worker, with the list of files it must keep for offline play. */
@@ -29,7 +28,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [preact(), serviceWorker()],
+  plugins: [serviceWorker()],
   build: { target: 'es2022', assetsInlineLimit: 0 },
   server: { proxy: { '/ws': { target: 'http://localhost:8799', ws: true } } },
 });

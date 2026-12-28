@@ -65,7 +65,7 @@ const checks = {
     await page.selectOption('[data-option=target]', '500');
     await page.selectOption('[data-option=capicua]', '100');
     const rules = await page.textContent('.rules');
-    expect(rules.includes('First to 500') && rules.includes(': 100.'), 'the rules text ignores the options');
+    expect(rules.includes('with 500 or more') && rules.includes(': 100.'), 'the rules text ignores the options');
     await page.click('.setup .main');
     expect((await page.textContent('.scores-title')).includes('500'), 'the table ignores the options');
   },

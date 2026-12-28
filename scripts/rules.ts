@@ -11,8 +11,8 @@ const caribbean = `${PAGAT}line/caribbean.html`;
 const NOTES: Record<GameId, { from: string[]; en?: string; es?: string }> = {
   dominicano: {
     from: ['https://rdomino.com/como-jugar', 'https://fichaflow.com/es/learn/domino-puertorriqueno-vs-dominicano'],
-    en: 'Our two sources disagree on which tiles count: one says every tile left, the other only the losers\'. Bonuses are 10, 25 or 30 depending on who you ask. Some tables settle a blocked hand by comparing teams. We found no rulebook from the national federation.',
-    es: 'Las dos fuentes no coinciden en qué fichas cuentan: una dice que todas las que quedan y la otra que solo las de los perdedores. Los premios son de 10, 25 o 30 según a quién le preguntes. En algunas mesas el tranque se decide comparando parejas. No encontramos un reglamento de la federación nacional.',
+    en: 'Our two sources disagree on which tiles count: one says every tile left, the other only the losers\'. Bonuses are 10, 25 or 30 depending on who you ask. At some tables a bonus cannot win the match, or a blocked hand is settled by comparing teams. We found no rulebook from the national federation.',
+    es: 'Las dos fuentes no coinciden en qué fichas cuentan: una dice que todas las que quedan y la otra que solo las de los perdedores. Los premios son de 10, 25 o 30 según a quién le preguntes. En algunas mesas no se puede ganar la partida con un premio, o el tranque se decide comparando parejas. No encontramos un reglamento de la federación nacional.',
   },
   boricua200: {
     from: [`${partnership}#200`, 'https://fichaflow.com/es/learn/domino-puertorriqueno-vs-dominicano'],
@@ -41,9 +41,9 @@ const NOTES: Record<GameId, { from: string[]; en?: string; es?: string }> = {
     es: 'Irse con un doble que sirve por las dos puntas aquí vale 4. Una de las fuentes dice 6.',
   },
   ponta5: {
-    from: ['https://www.megajogos.com.br/domino-ponta-de-5-online/regras'],
-    en: 'Tables play to 100, 150 or 200.',
-    es: 'Se juega a 100, 150 o 200, según la mesa.',
+    from: ['https://www.manaus.am.gov.br/semed/wp-content/uploads/sites/3/2024/10/10-Regulamento-JISS-Domino-2024.docx.pdf', 'https://www.megajogos.com.br/domino-ponta-de-5-online/regras'],
+    en: 'We follow the Manaus school games rulebook from 2024. It also makes you lead a double after winning a hand, and we allow any tile. Other places play to 100.',
+    es: 'Seguimos el reglamento de los juegos escolares de Manaus de 2024. Ese reglamento también obliga a salir con un doble después de ganar una mano; aquí se puede salir con cualquier ficha. En otros lugares se juega a 100.',
   },
   block: { from: [`${PAGAT}line/block.html`] },
   draw: { from: [`${PAGAT}line/draw.html`] },
@@ -62,11 +62,11 @@ const NOTES: Record<GameId, { from: string[]; en?: string; es?: string }> = {
 
 const WORDS = {
   en: {
-    title: '# Rules', other: '[Español](REGLAS.md)', players: 'Players', options: 'What each table can change', usual: 'usual', from: 'Sources', differ: 'Where people disagree', by: 'With',
+    title: '# Rules', other: '[Español](REGLAS.md)', players: 'Players', options: 'What each table can change', usual: 'usual', from: 'Sources', differ: 'Where people disagree', by: 'With', only: 'what changes',
     intro: 'Dominoes is played differently in every country, and often in every house. These are the rules Capicúa starts with and what each table can change. This page is generated from the game\'s own data by `npm run rules`.\n\nIs your version missing or wrong? [Tell us how you play it](https://github.com/wan03/capicua/issues/new/choose).',
   },
   es: {
-    title: '# Reglas', other: '[English](RULES.md)', players: 'Jugadores', options: 'Lo que cada mesa puede cambiar', usual: 'lo usual', from: 'Fuentes', differ: 'Donde no hay acuerdo', by: 'Con',
+    title: '# Reglas', other: '[English](RULES.md)', players: 'Jugadores', options: 'Lo que cada mesa puede cambiar', usual: 'lo usual', from: 'Fuentes', differ: 'Donde no hay acuerdo', by: 'Con', only: 'lo que cambia',
     intro: 'El dominó se juega distinto en cada país, y muchas veces en cada casa. Estas son las reglas con las que empieza Capicúa y lo que cada mesa puede cambiar. Esta página se genera con `npm run rules` a partir de los datos del propio juego.\n\n¿Falta tu versión o está mal? [Cuéntanos cómo la juegas](https://github.com/wan03/capicua/issues/new/choose).',
   },
 };
@@ -85,6 +85,11 @@ function page(lang: Lang): string {
     const note = NOTES[id];
     out.push(`<a id="${id}"></a>\n\n## ${name}`, `${place}. ${line} ${w.players}: ${counts.join(', ')}.`);
     out.push((counts.length > 1 ? `${w.by} ${most}:\n\n` : '') + describeRules(rules, lang).map((s) => `- ${s}`).join('\n'));
+    // Fewer players change some of the lines: hand size, target, who counts.
+    for (const n of counts.filter((c) => c !== most)) {
+      const usual = describeRules(rules, lang);
+      out.push(`${w.by} ${n}, ${w.only}:\n\n` + describeRules(buildRules(id, n), lang).filter((s) => !usual.includes(s)).map((s) => `- ${s}`).join('\n'));
+    }
     const options = Object.entries(optionsFor(id, most)) as [keyof Rules, readonly (string | number | boolean)[]][];
     out.push(`**${w.options}**`, options.filter(([, v]) => v.length > 1).map(([key, values]) =>
       `- ${t.optionNames[key]}: ${values.map((v) => (v === rules[key] ? `**${show(key, v)}** (${w.usual})` : show(key, v))).join(', ')}`).join('\n'));

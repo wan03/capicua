@@ -302,3 +302,40 @@ describe('views', () => {
     expect(v.result).toBeNull();
   });
 });
+
+describe('who leads after a block', () => {
+  const after = (game: GameId, options: Record<string, string>, hands: string[]) => {
+    // Seat 0 plays 6-1 on 6-6 and nobody can answer: the hand is blocked with seat 0 lightest.
+    const s = play(rig({ game, options, hands, board: '66@0', leader: 1, last: 3 }), 0, '61').state;
+    return s;
+  };
+  const hands = ['61 00', '55 54', '44 43', '33 32'];
+  it('follows the table option, not only after going out', () => {
+    for (const [game, winLead] of [['venezolano', 'winner'], ['dominicano', 'rotate'], ['block', 'winner']] as const) {
+      expect(buildRules(game, 4, { winLead }).blockedLead).toBe(winLead);
+    }
+    expect(buildRules('venezolano').blockedLead).toBe('rotate');
+  });
+  it('gives the lead to the double six after a tied block in Puerto Rico', () => {
+    for (const game of ['boricua200', 'boricua500'] as const) {
+      const s = after(game, {}, hands);
+      const tied: State = { ...s, phase: 'handOver', result: { how: 'blocked', seat: null, side: null, bothEnds: false, keyBone: false, gained: [0, 0], hands: s.hands } };
+      const { state } = startHand(tied, seededRand(3));
+      expect(state.hands[state.turn]).toContain(66);
+    }
+  });
+});
+
+describe('two players level on the target', () => {
+  const hands = ['61', '55 54', '44 43'];
+  const level = (exact: boolean) => rig({ game: 'allFives', players: 3, options: { exact, target: 200 }, hands, board: '66@0', scores: [200, 200, 50] });
+  it('does not cut the hand short', () => {
+    const s = { ...level(true), hands: [[t1('61'), t1('00')], [t1('55')], [t1('44')]] } as State;
+    expect(play(s, 0, '61').events.some((e) => e.t === 'handEnd' && e.result.how === 'target')).toBe(false);
+  });
+  it('is settled by the next hand one of them wins when points can no longer be scored', () => {
+    const { state } = play(level(true), 0, '61');
+    expect(state.phase).toBe('matchOver');
+    expect(state.winner).toBe(0);
+  });
+});

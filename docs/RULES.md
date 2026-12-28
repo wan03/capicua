@@ -34,6 +34,7 @@ Dominican Republic. Teams to 200, with capicúa and pass bonuses. Players: 4.
 - Double-six set, 7 tiles each.
 - Play goes to the right.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a tie, the next player leads.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips on every tile left, their own included.
@@ -41,7 +42,7 @@ Dominican Republic. Teams to 200, with capicúa and pass bonuses. Players: 4.
 - Capicúa, a last tile (not a double) that fits two different ends: 25.
 - Pase corrido, when the other three pass and you play again: 25.
 - Pase de salida, when the opening tile makes the next player pass but not your partner: 25.
-- First to 200 wins the match.
+- The match ends after a hand that leaves someone with 200 or more. The higher score wins.
 
 **What each table can change**
 
@@ -54,9 +55,9 @@ Dominican Republic. Teams to 200, with capicúa and pass bonuses. Players: 4.
 - Everyone passes and you play again: None, 10, **25** (usual), 30
 - Opening tile makes the next player pass: None, 10, **25** (usual), 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
-**Where people disagree.** Our two sources disagree on which tiles count: one says every tile left, the other only the losers'. Bonuses are 10, 25 or 30 depending on who you ask. Some tables settle a blocked hand by comparing teams. We found no rulebook from the national federation.
+**Where people disagree.** Our two sources disagree on which tiles count: one says every tile left, the other only the losers'. Bonuses are 10, 25 or 30 depending on who you ask. At some tables a bonus cannot win the match, or a blocked hand is settled by comparing teams. We found no rulebook from the national federation.
 
 Sources: <https://rdomino.com/como-jugar>, <https://fichaflow.com/es/learn/domino-puertorriqueno-vs-dominicano>
 
@@ -70,11 +71,12 @@ Puerto Rico. Teams to 200. Every tile left counts. Players: 4.
 - Double-six set, 7 tiles each.
 - Play goes to the right.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a tie, the highest double leads.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips on every tile left, their own included.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
-- First to 200 wins the match.
+- The match ends after a hand that leaves someone with 200 or more. The higher score wins.
 
 **What each table can change**
 
@@ -87,7 +89,7 @@ Puerto Rico. Teams to 200. Every tile left counts. Players: 4.
 - Everyone passes and you play again: **None** (usual), 10, 25, 30
 - Opening tile makes the next player pass: **None** (usual), 10, 25, 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 - Making the next player pass: **None** (usual), 20
 
 **Where people disagree.** One source pays for passes: 20 for the first one you cause and 10 for each one after, counting in tens. The other says the game to 200 has no bonuses. We start without them. A tied block may score nothing, or go to the team that led or the team that closed it.
@@ -104,14 +106,15 @@ Puerto Rico. Teams to 500, with big bonuses for the first hands. Players: 4.
 - Double-six set, 7 tiles each.
 - Play goes to the right.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a tie, the highest double leads.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips on every tile left, their own included.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
 - Capicúa, a last tile (not a double) that fits both ends: 100.
 - Chuchazo, going out with 0-0: 100.
-- Winning hands 1 to 4 pays 100, 75, 50, 25 extra, unless the hand is blocked.
-- First to 500 wins the match.
+- Winning hands 1 to 4 pays 100, 75, 50 and 25 extra, unless the hand is blocked.
+- The match ends after a hand that leaves someone with 500 or more. The higher score wins.
 
 **What each table can change**
 
@@ -121,7 +124,7 @@ Puerto Rico. Teams to 500, with big bonuses for the first hands. Players: 4.
 - Capicúa also when both ends match: **Yes** (usual), No
 - Chuchazo (going out with 0-0): None, 50, **100** (usual)
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
 Sources: <https://www.pagat.com/domino/line/partnership.html>
 
@@ -139,7 +142,7 @@ Venezuela. Teams to 100. The lead goes around the table. Players: 4.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips left in the other hands.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
 
 **What each table can change**
 
@@ -152,7 +155,7 @@ Venezuela. Teams to 100. The lead goes around the table. Players: 4.
 - Everyone passes and you play again: **None** (usual), 10, 25, 30
 - Opening tile makes the next player pass: **None** (usual), 10, 25, 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
 **Where people disagree.** In another Venezuelan version, whoever wins a hand leads the next one.
 
@@ -172,7 +175,7 @@ Mexico. Teams to 100. A tied block goes to whoever led. Players: 4.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips left in the other hands.
 - A blocked hand goes to the team with fewer pips. A tie goes to the team that led.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
 
 **What each table can change**
 
@@ -185,7 +188,7 @@ Mexico. Teams to 100. A tied block goes to whoever led. Players: 4.
 - Everyone passes and you play again: **None** (usual), 10, 25, 30
 - Opening tile makes the next player pass: **None** (usual), 10, 25, 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
 Sources: <https://www.pagat.com/domino/line/partnership.html>
 
@@ -203,7 +206,7 @@ Colombia. Teams to 100. A tied block goes to whoever closed it. Players: 4.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips left in the other hands.
 - A blocked hand goes to the team with fewer pips. A tie goes to the team that closed it.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
 
 **What each table can change**
 
@@ -216,7 +219,7 @@ Colombia. Teams to 100. A tied block goes to whoever closed it. Players: 4.
 - Everyone passes and you play again: **None** (usual), 10, 25, 30
 - Opening tile makes the next player pass: **None** (usual), 10, 25, 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
 Sources: <https://www.pagat.com/domino/line/partnership.html>
 
@@ -234,7 +237,7 @@ Federation and Spain. Teams to 200. The lead goes around the table. Players: 4.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips on every tile left, their own included.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
-- First to 200 wins the match.
+- The match ends after a hand that leaves someone with 200 or more. The higher score wins.
 
 **What each table can change**
 
@@ -247,7 +250,7 @@ Federation and Spain. Teams to 200. The lead goes around the table. Players: 4.
 - Everyone passes and you play again: **None** (usual), 10, 25, 30
 - Opening tile makes the next player pass: **None** (usual), 10, 25, 30
 - A bonus can win the match: **Yes** (usual), No
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
 Sources: <https://www.pagat.com/domino/line/partnership.html>
 
@@ -262,12 +265,13 @@ Cuba and Miami. Double-nine set, ten tiles each, fifteen left out. Players: 4.
 - Play goes to the right.
 - If someone is dealt 5 doubles, the tiles are dealt again.
 - The first lead is drawn by lot. After that, whoever won the last hand leads any tile.
+- After a tie, the team that did not lead opens, with its lightest hand.
 - The winner may let their partner lead instead.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - The winners score the pips left in the other hands.
 - A blocked hand goes to the team of the player with the fewest pips. A tie scores nothing.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
 
 **What each table can change**
 
@@ -276,7 +280,7 @@ Cuba and Miami. Double-nine set, ten tiles each, fifteen left out. Players: 4.
 - Who wins a blocked hand: **Player with fewest pips** (usual), Team with fewer pips
 - Capicúa: **None** (usual), 10, 25, 30
 - You may let your partner lead: **Yes** (usual), No
-- Deal again with this many doubles: None, **5** (usual)
+- Deal again with this many doubles: Never, **5** (usual)
 
 **Where people disagree.** Some count every tile left and play to 300. One source pays for capicúa and the other does not mention it, so it starts at zero.
 
@@ -296,14 +300,25 @@ With 4:
 - The first lead is drawn by lot. After that, the lead passes to the next player.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
-- The winner scores the pips left in the other hands, minus their own.
+- The winner scores the pips left in the other hands, minus their own, and never less than zero.
 - A blocked hand goes to the player with the fewest pips. A tie scores nothing.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 61 or more. The higher score wins.
+
+With 2, what changes:
+
+- 2 players, each on their own.
+- Double-six set, 7 tiles each. The other 14 stay face down.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
+
+With 3, what changes:
+
+- 3 players, each on their own.
+- Double-six set, 5 tiles each. The other 13 stay face down.
 
 **What each table can change**
 
 - Play in teams: Yes, **No** (usual)
-- Play to: 50, 61, **100** (usual), 150
+- Play to: 50, **61** (usual), 100, 150
 - Who leads the next hand: **The next player** (usual), The winner
 - Who leads the first hand: **By lot** (usual), Highest double
 
@@ -323,14 +338,25 @@ With 4:
 - The first lead is drawn by lot. After that, the lead passes to the next player.
 - If nothing fits, you draw until something does. The last 2 tiles stay in the boneyard.
 - The hand ends when someone plays their last tile, or nobody can play.
-- The winner scores the pips left in the other hands, minus their own.
+- The winner scores the pips left in the other hands, minus their own, and never less than zero.
 - A blocked hand goes to the player with the fewest pips. A tie scores nothing.
-- First to 100 wins the match.
+- The match ends after a hand that leaves someone with 61 or more. The higher score wins.
+
+With 2, what changes:
+
+- 2 players, each on their own.
+- Double-six set, 7 tiles each. The other 14 are the boneyard.
+- The match ends after a hand that leaves someone with 100 or more. The higher score wins.
+
+With 3, what changes:
+
+- 3 players, each on their own.
+- Double-six set, 7 tiles each. The other 7 are the boneyard.
 
 **What each table can change**
 
 - Play in teams: Yes, **No** (usual)
-- Play to: 50, 61, **100** (usual), 150
+- Play to: 50, **61** (usual), 100, 150
 - Drawing: **Only when you cannot play** (usual), Whenever you like
 - Tiles that stay in the boneyard: None, 1, **2** (usual)
 - Who leads the next hand: **The next player** (usual), The winner
@@ -354,8 +380,22 @@ With 4:
 - After each play, add up the two ends. You score one point for every five and every three that divide the total exactly, so 15 scores 8. Doubles count both halves.
 - The hand ends when both partners of a team are out, or nobody can play.
 - Tiles left in hand are worth nothing.
-- Point for going out: 1.
+- Point when both partners are out: 1.
 - First to land exactly on 61 wins. Points that would go over are not counted.
+
+With 2, what changes:
+
+- 2 players, each on their own.
+- Double-six set, 7 tiles each. The other 14 stay face down.
+- The hand ends when someone plays their last tile, or nobody can play.
+- Point for going out: 1.
+
+With 3, what changes:
+
+- 3 players, each on their own.
+- Double-six set, 5 tiles each. The other 13 stay face down.
+- The hand ends when someone plays their last tile, or nobody can play.
+- Point for going out: 1.
 
 **What each table can change**
 
@@ -378,11 +418,13 @@ Jamaica. Win six hands in a row. One loss and you start over. Players: 4.
 - Double-six set, 7 tiles each.
 - Play goes to the right.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- When a loss wipes out the score, the highest double leads.
+- After a tie, the highest double leads.
 - The winner may let their partner lead instead.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - Winning a hand is worth 1.
-- Going out with the only tile in the game that could still be played is worth 2.
+- It is worth 2 if your last tile was the only one left that could be played, fits both ends and is not a double.
 - A blocked hand goes to the team of the player with the fewest pips. A tie scores nothing.
 - Win 6 points in a row to win the match. Lose a hand and both sides go back to zero.
 
@@ -406,6 +448,7 @@ Haiti. First to four. A dekabès counts double. Players: 4.
 - Play goes to the right.
 - If someone is dealt 5 doubles, the tiles are dealt again.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a tie, the same player leads again.
 - The winner may let their partner lead instead.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
@@ -419,7 +462,7 @@ Haiti. First to four. A dekabès counts double. Players: 4.
 - Play to: **4** (usual), 6
 - Hand after a tie: Worth the same, **Worth double** (usual)
 - You may let your partner lead: **Yes** (usual), No
-- Deal again with this many doubles: None, 4, **5** (usual)
+- Deal again with this many doubles: Never, 4, **5** (usual)
 
 Sources: <https://www.pagat.com/domino/line/caribbean.html>
 
@@ -433,11 +476,12 @@ Brazil. First to six. How you go out decides the points. Players: 4.
 - Double-six set, 7 tiles each.
 - Play goes to the right.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a tie, the same player leads again.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The hand ends when someone plays their last tile, or nobody can play.
 - Going out is worth 1; with a double, 2; with a tile that fits both ends, 3; with a double that fits both ends, 4. A blocked hand is worth 1.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
-- First to 6 wins the match.
+- The match ends after a hand that leaves someone with 6 or more. The higher score wins.
 
 **What each table can change**
 
@@ -445,7 +489,7 @@ Brazil. First to six. How you go out decides the points. Players: 4.
 - Who leads the next hand: **The winner** (usual), The next player
 - Tied blocked hand: **Nobody** (usual), Team that led, Team that closed it, Team that did not close it
 - Hand after a tie: **Worth the same** (usual), Worth double
-- Deal again with this many doubles: **None** (usual), 4
+- Deal again with this many doubles: **Never** (usual), 4
 
 **Where people disagree.** Going out with a double that fits both ends is worth 4 here. One of our sources says 6.
 
@@ -463,6 +507,7 @@ With 4:
 - Double-six set, 5 tiles each. The other 8 are the boneyard.
 - Play goes to the left.
 - The first lead is drawn by lot. After that, whoever won the last hand leads any tile.
+- After a blocked hand, the lead is drawn by lot again.
 - If nothing fits, you draw until something does.
 - The first double opens four ways: first its two sides, then its two tips.
 - After each play, add up the open ends. A multiple of five scores that many points. Doubles count both halves.
@@ -471,6 +516,19 @@ With 4:
 - Pips are rounded to the nearest five.
 - A blocked hand goes to the team with fewer pips. A tie scores nothing.
 - First to 200 wins the match, even in the middle of a hand.
+
+With 2, what changes:
+
+- 2 players, each on their own.
+- Double-six set, 9 tiles each. The other 10 are the boneyard.
+- A blocked hand goes to the player with the fewest pips. A tie scores nothing.
+- First to 250 wins the match, even in the middle of a hand.
+
+With 3, what changes:
+
+- 3 players, each on their own.
+- Double-six set, 7 tiles each. The other 7 are the boneyard.
+- A blocked hand goes to the player with the fewest pips. Two tied players share the third one's pips.
 
 **What each table can change**
 
@@ -494,6 +552,7 @@ With 4:
 - Double-six set, 5 tiles each. The other 8 are the boneyard.
 - Play goes to the left.
 - The first lead is drawn by lot. After that, whoever won the last hand leads any tile.
+- After a blocked hand, the lead is drawn by lot again.
 - If nothing fits, you draw until something does.
 - The first double opens four ways: first its two sides, then its two tips.
 - The tips of that double keep counting until they are covered.
@@ -501,8 +560,18 @@ With 4:
 - The hand ends when someone plays their last tile, or nobody can play.
 - When the hand ends, everyone loses the pips left in their own hand.
 - Pips are rounded to the nearest five.
-- A blocked hand goes to the team with fewer pips. A tie scores nothing.
 - First to 200 wins the match, even in the middle of a hand.
+
+With 2, what changes:
+
+- 2 players, each on their own.
+- Double-six set, 7 tiles each. The other 14 are the boneyard.
+- First to 250 wins the match, even in the middle of a hand.
+
+With 3, what changes:
+
+- 3 players, each on their own.
+- Double-six set, 6 tiles each. The other 10 are the boneyard.
 
 **What each table can change**
 
@@ -524,6 +593,7 @@ Amazonas, Brazil. Score when the open ends add up to a multiple of five. Players
 - Double-six set, 7 tiles each.
 - Play goes to the left.
 - The highest double opens the first hand. After that, whoever won the last hand leads any tile.
+- After a blocked hand, the highest double leads.
 - If you have a tile that fits, you must play it. If not, you pass.
 - The first double opens four ways: first its two sides, then its two tips.
 - After each play, add up the open ends. A multiple of five scores that many points. Doubles count both halves.
@@ -534,7 +604,8 @@ Amazonas, Brazil. Score when the open ends add up to a multiple of five. Players
 - Going out with a double: 20.
 - Pase corrido, when the other three pass and you play again: 50.
 - Making the next player pass: 20.
-- First to 200 wins the match.
+- Making all three pass pays only the pase corrido.
+- The match ends after a hand that leaves someone with 200 or more. The higher score wins.
 
 **What each table can change**
 
@@ -542,8 +613,8 @@ Amazonas, Brazil. Score when the open ends add up to a multiple of five. Players
 - Making the next player pass: None, **20** (usual)
 - Everyone passes and you play again: None, **50** (usual)
 - Going out with a double: None, **20** (usual)
-- Deal again with this many doubles: **None** (usual), 5
+- Deal again with this many doubles: **Never** (usual), 5
 
-**Where people disagree.** Tables play to 100, 150 or 200.
+**Where people disagree.** We follow the Manaus school games rulebook from 2024. It also makes you lead a double after winning a hand, and we allow any tile. Other places play to 100.
 
-Sources: <https://www.megajogos.com.br/domino-ponta-de-5-online/regras>
+Sources: <https://www.manaus.am.gov.br/semed/wp-content/uploads/sites/3/2024/10/10-Regulamento-JISS-Domino-2024.docx.pdf>, <https://www.megajogos.com.br/domino-ponta-de-5-online/regras>
