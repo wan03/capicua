@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true, "noEmit": true,
     "jsx": "react-jsx", "jsxImportSource": "preact"
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "scripts/*.ts"]
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "apps/web/test", "scripts/*.ts"]
 }

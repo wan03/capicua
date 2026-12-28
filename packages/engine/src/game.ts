@@ -182,9 +182,11 @@ export function legalMoves(s: State, seat: number): Move[] {
 const sameMove = (a: Move, b: Move): boolean =>
   a.t === b.t && (a.t !== 'play' || (b.t === 'play' && a.tile === b.tile && a.arm === b.arm));
 
+export const isLegal = (s: State, seat: number, m: Move): boolean => legalMoves(s, seat).some((x) => sameMove(x, m));
+
 /** Plays a move, then every forced draw and pass that follows it. The input state is not changed. */
 export function applyMove(prev: State, seat: number, move: Move): { state: State; events: GameEvent[] } {
-  if (!legalMoves(prev, seat).some((m) => sameMove(m, move))) throw new IllegalMove('illegal move');
+  if (!isLegal(prev, seat, move)) throw new IllegalMove('illegal move');
   const s = cloneState(prev);
   const events: GameEvent[] = [];
   if (move.t === 'cede') {

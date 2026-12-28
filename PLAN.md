@@ -42,13 +42,13 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 1.11 Normal bot beats easy bot clearly in every game
 
 ### 2. Web, offline
-- [ ] 2.1 Game picker, options, player count, rules summary per game
-- [ ] 2.2 Table: SVG tiles, bending line, spinner cross, hands, scoreboard, hand and match summary
-- [ ] 2.3 Tap to play, choose an end, optional draw, cede the lead, pass knock, mute
-- [ ] 2.4 English and Spanish, detected and switchable
-- [ ] 2.5 Accessibility: labels, focus, contrast, reduced motion, 44 px targets
-- [ ] 2.6 Resume an offline match after a refresh; installable and works with no network
-- [ ] 2.7 Playwright: a full match of every game at phone size, no console errors, screenshots reviewed
+- [x] 2.1 Game picker, options, player count, rules summary per game
+- [x] 2.2 Table: SVG tiles, bending line, spinner cross, hands, scoreboard, hand and match summary
+- [x] 2.3 Tap to play, choose an end, optional draw, cede the lead, pass knock, mute
+- [x] 2.4 English and Spanish, detected and switchable
+- [x] 2.5 Accessibility: labels, focus, contrast, reduced motion, 44 px targets
+- [x] 2.6 Resume an offline match after a refresh; installable and works with no network
+- [x] 2.7 Playwright: a full match of every game at phone size, no console errors, screenshots reviewed
 
 ### 3. Online tables
 - [ ] 3.1 Create, join by link or code, seat token, nickname, host starts, bots fill seats

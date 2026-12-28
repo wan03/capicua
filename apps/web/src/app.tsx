@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren, JSX } from 'preact';
+import {
+  buildRules, GAMES, optionsFor, type BotLevel, type GameId, type Overrides, type Rules,
+} from '@capicua/engine';
+import { describeRules, detectLang, TEXT, type Lang, type Text } from './i18n.ts';
+import { LocalGame, type Setup } from './local.ts';
+import { useScene } from './playback.ts';
+import { isMuted, setMuted } from './sound.ts';
+import { Table } from './table.tsx';
+import { Capicua } from './tile.tsx';
+
+const GROUPS: { key: keyof Text['groups']; games: GameId[] }[] = [
+  { key: 'latin', games: ['dominicano', 'boricua200', 'boricua500', 'cubano', 'venezolano', 'mexicano', 'colombiano', 'internacional', 'jamaican', 'haitian'] },
+  { key: 'brazil', games: ['batida', 'ponta5'] },
+  { key: 'classic', games: ['block', 'draw'] },
+  { key: 'points', games: ['allFives', 'sniff', 'fivesThrees'] },
+];
+const BOT_NAMES = ['Altagracia', 'Ramón', 'Milagros'];
+
+type Screen = { at: 'home' } | { at: 'setup'; game: GameId } | { at: 'play'; match: LocalGame };
+
+export function App(): JSX.Element {
+  const [lang, setLang] = useState<Lang>(detectLang);
+  const [screen, setScreen] = useState<Screen>({ at: 'home' });
+  const t = TEXT[lang];
+  const pickLang = (l: Lang): void => {
+    localStorage.setItem('capicua.lang', l);
+    setLang(l);
+  };
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
+
+  // The phone's back button returns to the start page instead of leaving the site.
+  const go = (s: Screen): void => {
+    if (s.at === 'home') return history.back();
+    if (screen.at === 'home') history.pushState(null, '', location.pathname + location.search);
+    setScreen(s);
+  };
+  useEffect(() => {
+    const back = () => setScreen({ at: 'home' });
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+
+  if (screen.at === 'play') {
+    return <BotTable key={screen.match.setup.game} t={t} lang={lang} onLang={pickLang} match={screen.match}
+      onAgain={() => go({ at: 'play', match: LocalGame.start(screen.match.setup) })} onLeave={() => go({ at: 'home' })} />;
+  }
+  if (screen.at === 'setup') {
+    return <SetupScreen t={t} lang={lang} game={screen.game} onBack={() => go({ at: 'home' })}
+      onPlay={(s) => go({ at: 'play', match: LocalGame.start(s) })} />;
+  }
+  return <Home t={t} lang={lang} onLang={pickLang} onPick={(game) => go({ at: 'setup', game })}
+    onContinue={(match) => go({ at: 'play', match })} />;
+}
+
+function LangSwitch({ t, lang, onLang }: { t: Text; lang: Lang; onLang: (l: Lang) => void }): JSX.Element {
+  return (
+    <div class="lang" role="group" aria-label={t.language}>
+      {(['es', 'en'] as const).map((l) => (
+        <button key={l} lang={l} aria-pressed={l === lang} onClick={() => onLang(l)}>{l === 'es' ? 'Español' : 'English'}</button>
+      ))}
+    </div>
+  );
+}
+
+function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: GameId) => void; onContinue: (m: LocalGame) => void }): JSX.Element {
+  const { t } = p;
+  const saved = useMemo(() => LocalGame.saved(), []);
+  return (
+    <main class="home">
+      <LangSwitch {...p} />
+      <header class="hero">
+        <h1>Capicúa</h1>
+        <p>{t.tagline}</p>
+        <Capicua />
+        <p class="hero-note">{t.hero}</p>
+      </header>
+      {saved && (
+        <button class="main continue" onClick={() => p.onContinue(saved)}>{t.continueMatch}<small>{t.games[saved.setup.game][0]}</small></button>
+      )}
+      <h2>{t.pickGame}</h2>
+      {GROUPS.map((g) => (
+        <section key={g.key} class="group">
+          <h3>{t.groups[g.key]}</h3>
+          <ul>
+            {g.games.map((id) => {
+              const [name, place, line] = t.games[id];
+              return (
+                <li key={id}><button class="game" data-game={id} onClick={() => p.onPick(id)}>
+                  <b>{name}</b><span class="place">{place}</span><span class="line">{line}</span>
+                </button></li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      <footer><a href="https://github.com/wan03/capicua">{t.source}</a><span>{t.licence}</span></footer>
+    </main>
+  );
+}
+
+/** Pick one of a few values. */
+export function Choice<T extends string | number>(p: { label: string; value: T; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }): JSX.Element {
+  return (
+    <fieldset class="choice">
+      <legend>{p.label}</legend>
+      <div>{p.options.map(([v, text]) => (
+        <button key={String(v)} type="button" aria-pressed={v === p.value} onClick={() => p.onPick(v)}>{text}</button>
+      ))}</div>
+    </fieldset>
+  );
+}
+
+export function optionText(t: Text, key: keyof Rules, value: string | number | boolean): string {
+  const named = t.optionValues[key]?.[String(value)];
+  if (named) return named;
+  if (typeof value === 'boolean') return value ? t.on : t.off;
+  if (value === 0) return t.none;
+  return String(value);
+}
+
+export function RulesList({ rules, lang }: { rules: Rules; lang: Lang }): JSX.Element {
+  return <ul class="rules">{describeRules(rules, lang).map((line) => <li key={line}>{line}</li>)}</ul>;
+}
+
+export function RuleOptions(p: { t: Text; game: GameId; players: number; options: Overrides; onChange: (o: Overrides) => void }): JSX.Element {
+  const { t } = p;
+  const rules = buildRules(p.game, p.players, p.options);
+  const preset = buildRules(p.game, p.players);
+  const entries = Object.entries(optionsFor(p.game, p.players)) as [keyof Rules, readonly (string | number | boolean)[]][];
+  const set = (key: keyof Rules, value: string | number | boolean): void => {
+    const next = { ...p.options, [key]: value };
+    if (value === preset[key]) delete next[key];
+    p.onChange(next);
+  };
+  return (
+    <>
+      {entries.filter(([, values]) => values.length > 1).map(([key, values]) => (
+        <label class={`option ${t.optionValues[key] ? 'long' : ''}`} key={key}>
+          <span>{t.optionNames[key]}</span>
+          <select value={String(rules[key])} data-option={key}
+            onChange={(e) => set(key, values.find((x) => String(x) === e.currentTarget.value)!)}>
+            {values.map((x) => <option key={String(x)} value={String(x)}>{optionText(t, key, x)}</option>)}
+          </select>
+        </label>
+      ))}
+      {Object.keys(p.options).length > 0 && <button class="quiet" onClick={() => p.onChange({})}>{t.reset}</button>}
+    </>
+  );
+}
+
+function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void; onPlay: (s: Setup) => void }): JSX.Element {
+  const { t, game } = p;
+  const counts = GAMES[game].counts;
+  const [players, setPlayers] = useState<number>(counts.at(-1)!);
+  const [level, setLevel] = useState<BotLevel>('normal');
+  const [options, setOptions] = useState<Overrides>({});
+  const [name, place] = t.games[game];
+  return (
+    <main class="setup">
+      <button class="quiet back" onClick={p.onBack}>{t.back}</button>
+      <h1>{name}</h1>
+      <p class="place">{place}</p>
+      {counts.length > 1 && <Choice label={t.players} value={players} options={counts.map((n) => [n, String(n)] as const)}
+        onPick={(n) => { setPlayers(n); setOptions({}); }} />}
+      <Choice label={t.bots} value={level} options={[['easy', t.easy], ['normal', t.normal]]} onPick={setLevel} />
+      <div class="actions">
+        <button class="main" onClick={() => p.onPlay({ game, players, options, level })}>{t.playBots}</button>
+      </div>
+      <details><summary>{t.options}</summary><RuleOptions t={t} game={game} players={players} options={options} onChange={setOptions} /></details>
+      <h2>{t.howItWorks}</h2>
+      <RulesList rules={buildRules(game, players, options)} lang={p.lang} />
+    </main>
+  );
+}
+
+export function Menu(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; rules: Rules; note?: string; onLeave: () => void; onClose: () => void; children?: ComponentChildren }): JSX.Element {
+  const { t } = p;
+  const ref = useRef<HTMLDialogElement>(null);
+  const [muted, setM] = useState(isMuted);
+  useEffect(() => { ref.current!.showModal(); }, []);
+  return (
+    <dialog class="sheet menu" ref={ref} onClose={p.onClose} aria-label={t.menu}
+      onClick={(e) => { if (e.target === ref.current) ref.current!.close(); }}>
+      <div class="sheet-body">
+        {p.children}
+        <Choice label={t.sound} value={muted ? 0 : 1} options={[[1, t.on], [0, t.off]]} onPick={(v) => { setMuted(!v); setM(!v); }} />
+        <LangSwitch {...p} />
+        <h2>{t.rulesOf}</h2>
+        <RulesList rules={p.rules} lang={p.lang} />
+        {p.note && <p>{p.note}</p>}
+        <div class="actions">
+          <button class="main" onClick={() => ref.current!.close()}>{t.stay}</button>
+          <button onClick={p.onLeave}>{t.leave}</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: LocalGame; onAgain: () => void; onLeave: () => void }): JSX.Element {
+  const { t, match } = p;
+  const scene = useScene(match.playback);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => () => match.playback.stop(), [match]);
+  const seats = scene.view.rules.players;
+  const names = seats === 2 ? [t.you, BOT_NAMES[1]!] : [t.you, ...BOT_NAMES.slice(0, seats - 1)];
+  return (
+    <>
+      <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue
+        onMove={(m) => match.move(m)} onNext={() => match.nextHand()} onAgain={p.onAgain}
+        onMenu={() => setMenu(true)} onLeave={p.onLeave} />
+      {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)} />}
+    </>
+  );
+}
