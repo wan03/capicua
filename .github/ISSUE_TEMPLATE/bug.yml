@@ -1,0 +1,15 @@
+name: Something is broken / Algo no funciona
+description: A bug in the page or in online tables. / Un error en la página o en las mesas en línea.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / ¿Qué pasó?
+      description: What you did, what you expected and what you saw. / Qué hiciste, qué esperabas y qué viste.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Phone or computer, and browser / Teléfono o computadora, y navegador

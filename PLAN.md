@@ -23,7 +23,8 @@ An item is ticked only after its check has actually been run and passed.
 - No `setTimeout`/`setInterval`. No per-move SQL write; checkpoint per hand and on the last disconnect.
 - Live hand kept in WebSocket attachments (16 KiB limit), so it survives hibernation.
 - Bot moves happen in the same handler as the human move. Clients pace the animation.
-- Turn deadlines are checked when a message arrives; an alarm is used only when a player has disconnected.
+- Turn deadlines are checked when a message arrives: when time runs out, another player's browser asks the
+  table to look. The only alarm is the clean-up, a day after the last player leaves.
 - Static files never invoke the Worker.
 
 ## Checklist
@@ -60,8 +61,8 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 3.7 Load script: 50 scripted matches; rows written per match recorded locally
 
 ### 4. Ready to give away
-- [ ] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence
-- [ ] 4.2 CI: types, tests, build
+- [x] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence
+- [x] 4.2 CI: types, tests, build
 - [ ] 4.3 Security and code review of the whole tree; findings fixed
 - [ ] 4.4 Clean clone: install, test, build, run
 

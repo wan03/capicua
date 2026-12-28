@@ -10,9 +10,18 @@
   ],
   "scripts": {
     "dev": "npm run dev -w apps/web",
+    "dev:server": "wrangler dev -c apps/server/wrangler.jsonc --port 8799",
+    "build": "npm run build -w apps/web",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/server/tsconfig.json",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "simulate": "esbuild scripts/simulate.ts --bundle --platform=node --format=esm --outfile=dist/simulate.mjs --log-level=warning && node dist/simulate.mjs"
+    "test:app": "node e2e/extras.mjs",
+    "test:games": "node e2e/offline.mjs",
+    "test:server": "node e2e/server.mjs",
+    "test:online": "node e2e/online.mjs",
+    "load": "node e2e/load.mjs",
+    "simulate": "esbuild scripts/simulate.ts --bundle --platform=node --format=esm --outfile=dist/simulate.mjs --log-level=warning && node dist/simulate.mjs",
+    "rules": "esbuild scripts/rules.ts --bundle --platform=node --format=esm --outfile=dist/rules.mjs --log-level=warning && node dist/rules.mjs",
+    "deploy": "npm run build && wrangler deploy -c apps/server/wrangler.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",
@@ -25,5 +34,8 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -1,5 +1,4 @@
 {
   "name": "@capicua/server", "version": "0.1.0", "private": true, "license": "AGPL-3.0-only", "type": "module",
-  "scripts": { "dev": "wrangler dev", "deploy": "npm run build -w @capicua/web && wrangler deploy" },
   "dependencies": { "@capicua/engine": "0.1.0" }
 }

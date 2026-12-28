@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -43,7 +43,11 @@ export async function serveWorker(...vars) {
   const url = `http://localhost:${port}`;
   const server = await serve('npx', ['wrangler', 'dev', '-c', 'apps/server/wrangler.jsonc', '--port', `${port}`, '--inspector-port', `${inspector}`,
     '--persist-to', data, ...vars.flatMap((v) => ['--var', v])], url);
-  return { ...server, url };
+  const stop = () => {
+    server.stop();
+    rmSync(data, { recursive: true, force: true });
+  };
+  return { ...server, stop, url };
 }
 
 /** Starts a server and waits until it answers. */

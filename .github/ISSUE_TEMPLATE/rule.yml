@@ -1,0 +1,26 @@
+name: A rule or a game / Una regla o un juego
+description: We got a rule wrong, or your version is missing. / Hay una regla mal, o falta tu versión.
+labels: [rules]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game / Juego
+      placeholder: Dominicano, Cubano…
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where is it played this way? / ¿Dónde se juega así?
+  - type: textarea
+    id: rule
+    attributes:
+      label: How do you play it? / ¿Cómo la juegan?
+      description: An example with tiles and points helps a lot. / Un ejemplo con fichas y puntos ayuda mucho.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source, if any / Fuente, si hay

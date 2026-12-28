@@ -31,5 +31,5 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   plugins: [preact(), serviceWorker()],
   build: { target: 'es2022', assetsInlineLimit: 0 },
-  server: { proxy: { '/ws': { target: 'http://localhost:8787', ws: true } } },
+  server: { proxy: { '/ws': { target: 'http://localhost:8799', ws: true } } },
 });
