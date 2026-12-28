@@ -1,0 +1,57 @@
+import type { BotLevel, GameEvent, GameId, Move, Overrides, View } from '@capicua/engine';
+
+/** Messages between the browser and a table. Shared by both sides. */
+
+export const TURN_SECONDS = [15, 30, 60, 120] as const;
+export const REACTIONS = ['nice', 'capicua', 'pass', 'wow', 'haha', 'hurry'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** Letters and digits that cannot be mistaken for one another. */
+export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
+export const NAME_MAX = 16;
+
+export interface Config {
+  game: GameId;
+  players: 2 | 3 | 4;
+  options: Overrides;
+  level: BotLevel;
+  turnSeconds: (typeof TURN_SECONDS)[number];
+}
+
+export type ToServer =
+  | { t: 'create'; name: string; config: Config }
+  | { t: 'join'; name: string; token?: string }
+  | { t: 'sit'; seat: number }
+  | { t: 'start' }
+  /** `n` is the move number being answered, so a late or repeated tap is ignored. */
+  | { t: 'move'; n: number; move: Move }
+  | { t: 'next'; n: number }
+  | { t: 'react'; id: Reaction }
+  /** Someone's time is up; asks the table to check. */
+  | { t: 'late'; n: number }
+  | { t: 'leave' };
+
+export interface SeatInfo { name: string; away: boolean }
+export interface TableInfo {
+  code: string;
+  config: Config;
+  started: boolean;
+  /** Seat of the player who may start the match. If they are away, anyone may. */
+  host: number;
+  /** null is an empty seat, played by a bot. */
+  seats: (SeatInfo | null)[];
+}
+export interface Step { events: GameEvent[]; view: View }
+export type Scored = Extract<GameEvent, { t: 'score' }>;
+
+export type ToClient =
+  | { t: 'hi'; seat: number; token: string }
+  | { t: 'table'; table: TableInfo }
+  /** The whole position, after joining. `left` is milliseconds until the turn runs out. */
+  | { t: 'sync'; n: number; view: View; log: Scored[]; left: number | null }
+  | { t: 'steps'; n: number; steps: Step[]; left: number | null; auto: number | null }
+  | { t: 'react'; seat: number; id: Reaction };
+
+/** Reasons a table closes a connection for good. */
+export const CLOSED = { bad: 4400, full: 4403, missing: 4404, elsewhere: 4409, flood: 4429 } as const;

@@ -4,7 +4,11 @@ import {
   buildRules, GAMES, optionsFor, type BotLevel, type GameId, type Overrides, type Rules,
 } from '@capicua/engine';
 import { describeRules, detectLang, TEXT, type Lang, type Text } from './i18n.ts';
+import type { Config } from '../../server/src/protocol.ts';
+import { CODE } from '../../server/src/protocol.ts';
 import { LocalGame, type Setup } from './local.ts';
+import { OnlineTable, savedName } from './online.ts';
+import { CreateForm, JoinCode, JoinScreen, OnlineScreen } from './online-screens.tsx';
 import { useScene } from './playback.ts';
 import { isMuted, setMuted } from './sound.ts';
 import { Table } from './table.tsx';
@@ -18,11 +22,18 @@ const GROUPS: { key: keyof Text['groups']; games: GameId[] }[] = [
 ];
 const BOT_NAMES = ['Altagracia', 'Ramón', 'Milagros'];
 
-type Screen = { at: 'home' } | { at: 'setup'; game: GameId } | { at: 'play'; match: LocalGame };
+type Screen = { at: 'home' } | { at: 'setup'; game: GameId } | { at: 'play'; match: LocalGame }
+  | { at: 'join'; code: string } | { at: 'online'; online: OnlineTable; retry: () => OnlineTable; game: GameId };
+
+/** The screen a link opens: /t/CODE is a table, anything else is the start page. */
+function fromAddress(): Screen {
+  const code = /^\/t\/([^/]+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase();
+  return code && CODE.test(code) ? { at: 'join', code } : { at: 'home' };
+}
 
 export function App(): JSX.Element {
   const [lang, setLang] = useState<Lang>(detectLang);
-  const [screen, setScreen] = useState<Screen>({ at: 'home' });
+  const [screen, setScreen] = useState<Screen>(fromAddress);
   const t = TEXT[lang];
   const pickLang = (l: Lang): void => {
     localStorage.setItem('capicua.lang', l);
@@ -33,26 +44,52 @@ export function App(): JSX.Element {
 
   // The phone's back button returns to the start page instead of leaving the site.
   const go = (s: Screen): void => {
-    if (s.at === 'home') return history.back();
-    if (screen.at === 'home') history.pushState(null, '', location.pathname + location.search);
+    const path = s.at === 'join' ? `/t/${s.code}` : location.pathname;
+    if (screen.at === 'home') history.pushState({ inside: true }, '', path + location.search);
     setScreen(s);
   };
+  const home = (): void => {
+    if (history.state?.inside) return history.back();
+    history.replaceState(null, '', `/${location.search}`);
+    setScreen({ at: 'home' });
+  };
   useEffect(() => {
-    const back = () => setScreen({ at: 'home' });
+    const back = () => {
+      // Going forward again returns to an online table.
+      setScreen(fromAddress());
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
+  // Leaving the screen drops the connection but keeps the seat, so the link still works.
+  const online = screen.at === 'online' ? screen.online : null;
+  useEffect(() => () => online?.stop(), [online]);
+  const connect = (make: () => OnlineTable, game: GameId): void => go({ at: 'online', online: make(), retry: make, game });
 
+  if (screen.at === 'online') {
+    return <OnlineScreen t={t} lang={lang} onLang={pickLang} online={screen.online} onHome={home}
+      onBots={() => { history.replaceState(history.state, '', `/${location.search}`); setScreen({ at: 'setup', game: screen.online.table?.config.game ?? screen.game }); }}
+      onRetry={() => {
+        const code = screen.online.table?.code;
+        // Someone who created a table goes back to it rather than opening another.
+        connect(code ? () => new OnlineTable(code, savedName(), null) : screen.retry, screen.game);
+      }} />;
+  }
+  if (screen.at === 'join') {
+    const { code } = screen;
+    return <JoinScreen t={t} code={code} onHome={home} onJoin={(name) => connect(() => new OnlineTable(code, name, null), 'dominicano')} />;
+  }
   if (screen.at === 'play') {
     return <BotTable key={screen.match.setup.game} t={t} lang={lang} onLang={pickLang} match={screen.match}
-      onAgain={() => go({ at: 'play', match: LocalGame.start(screen.match.setup) })} onLeave={() => go({ at: 'home' })} />;
+      onAgain={() => go({ at: 'play', match: LocalGame.start(screen.match.setup) })} onLeave={home} />;
   }
   if (screen.at === 'setup') {
-    return <SetupScreen t={t} lang={lang} game={screen.game} onBack={() => go({ at: 'home' })}
-      onPlay={(s) => go({ at: 'play', match: LocalGame.start(s) })} />;
+    return <SetupScreen t={t} lang={lang} game={screen.game} onBack={home}
+      onPlay={(s) => go({ at: 'play', match: LocalGame.start(s) })}
+      onCreate={(name, config) => connect(() => new OnlineTable(null, name, config), config.game)} />;
   }
   return <Home t={t} lang={lang} onLang={pickLang} onPick={(game) => go({ at: 'setup', game })}
-    onContinue={(match) => go({ at: 'play', match })} />;
+    onContinue={(match) => go({ at: 'play', match })} onJoin={(code) => go({ at: 'join', code })} />;
 }
 
 function LangSwitch({ t, lang, onLang }: { t: Text; lang: Lang; onLang: (l: Lang) => void }): JSX.Element {
@@ -65,7 +102,7 @@ function LangSwitch({ t, lang, onLang }: { t: Text; lang: Lang; onLang: (l: Lang
   );
 }
 
-function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: GameId) => void; onContinue: (m: LocalGame) => void }): JSX.Element {
+function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: GameId) => void; onContinue: (m: LocalGame) => void; onJoin: (code: string) => void }): JSX.Element {
   const { t } = p;
   const saved = useMemo(() => LocalGame.saved(), []);
   return (
@@ -80,6 +117,7 @@ function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: G
       {saved && (
         <button class="main continue" onClick={() => p.onContinue(saved)}>{t.continueMatch}<small>{t.games[saved.setup.game][0]}</small></button>
       )}
+      <JoinCode t={t} onJoin={p.onJoin} />
       <h2>{t.pickGame}</h2>
       {GROUPS.map((g) => (
         <section key={g.key} class="group">
@@ -151,12 +189,13 @@ export function RuleOptions(p: { t: Text; game: GameId; players: number; options
   );
 }
 
-function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void; onPlay: (s: Setup) => void }): JSX.Element {
+function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void; onPlay: (s: Setup) => void; onCreate: (name: string, c: Config) => void }): JSX.Element {
   const { t, game } = p;
   const counts = GAMES[game].counts;
   const [players, setPlayers] = useState<number>(counts.at(-1)!);
   const [level, setLevel] = useState<BotLevel>('normal');
   const [options, setOptions] = useState<Overrides>({});
+  const [online, setOnline] = useState(false);
   const [name, place] = t.games[game];
   return (
     <main class="setup">
@@ -168,7 +207,9 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
       <Choice label={t.bots} value={level} options={[['easy', t.easy], ['normal', t.normal]]} onPick={setLevel} />
       <div class="actions">
         <button class="main" onClick={() => p.onPlay({ game, players, options, level })}>{t.playBots}</button>
+        <button aria-expanded={online} onClick={() => setOnline(!online)}>{t.playOnline}</button>
       </div>
+      {online && <CreateForm t={t} onCreate={(who, turnSeconds) => p.onCreate(who, { game, players: players as Config['players'], options, level, turnSeconds })} />}
       <details><summary>{t.options}</summary><RuleOptions t={t} game={game} players={players} options={options} onChange={setOptions} /></details>
       <h2>{t.howItWorks}</h2>
       <RulesList rules={buildRules(game, players, options)} lang={p.lang} />

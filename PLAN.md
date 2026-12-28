@@ -51,13 +51,13 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 2.7 Playwright: a full match of every game at phone size, no console errors, screenshots reviewed
 
 ### 3. Online tables
-- [ ] 3.1 Create, join by link or code, seat token, nickname, host starts, bots fill seats
-- [ ] 3.2 Moves, redacted broadcasts, reactions, rate limits, message validation
-- [ ] 3.3 Reconnect, hibernation restore, deadline auto-play, disconnect alarm, cleanup after 24 h
-- [ ] 3.4 "Tables are full today" screen with bot mode one tap away
-- [ ] 3.5 Server tests: no frame leaks another hand; illegal, out-of-turn and malformed messages refused
-- [ ] 3.6 Playwright: 4 browsers through a match, a dropped connection, a timeout, the full screen
-- [ ] 3.7 Load script: 50 scripted matches; rows written per match recorded locally
+- [x] 3.1 Create, join by link or code, seat token, nickname, host starts, bots fill seats
+- [x] 3.2 Moves, redacted broadcasts, reactions, rate limits, message validation
+- [x] 3.3 Reconnect, hibernation restore, deadline auto-play, disconnect alarm, cleanup after 24 h
+- [x] 3.4 "Tables are full today" screen with bot mode one tap away
+- [x] 3.5 Server tests: no frame leaks another hand; illegal, out-of-turn and malformed messages refused
+- [x] 3.6 Playwright: 4 browsers through a match, a dropped connection, a timeout, the full screen
+- [x] 3.7 Load script: 50 scripted matches; rows written per match recorded locally
 
 ### 4. Ready to give away
 - [ ] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence

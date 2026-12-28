@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
+import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -23,6 +25,25 @@ export async function serveBuild() {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   return { url: `http://localhost:${server.address().port}`, stop: () => { server.closeAllConnections(); server.close(); } };
+}
+
+const freePort = () => new Promise((ok) => {
+  const probe = createServer();
+  probe.listen(0, '127.0.0.1', () => {
+    const { port } = probe.address();
+    probe.close(() => ok(port));
+  });
+});
+
+/** Runs the Worker locally on ports nobody is using, with its own empty database. */
+export async function serveWorker(...vars) {
+  const port = await freePort();
+  const inspector = await freePort();
+  const data = mkdtempSync(join(tmpdir(), 'capicua-'));
+  const url = `http://localhost:${port}`;
+  const server = await serve('npx', ['wrangler', 'dev', '-c', 'apps/server/wrangler.jsonc', '--port', `${port}`, '--inspector-port', `${inspector}`,
+    '--persist-to', data, ...vars.flatMap((v) => ['--var', v])], url);
+  return { ...server, url };
 }
 
 /** Starts a server and waits until it answers. */

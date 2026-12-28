@@ -15,14 +15,14 @@ function serviceWorker(): Plugin {
     },
     closeBundle() {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
-        .filter((f) => f.isFile() && f.name !== 'sw.js' && !f.name.endsWith('.woff'))
+        .filter((f) => f.isFile() && !['sw.js', '_headers'].includes(f.name) && !f.name.endsWith('.woff'))
         .map((f) => join(f.parentPath, f.name).slice(out.length))
         .sort();
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const source = readFileSync(join(import.meta.dirname, 'src/sw.js'), 'utf8');
-      // Hosts redirect /index.html to /, and a redirected copy cannot answer a page load.
       const version = `capicua-${hash.digest('hex').slice(0, 12)}`;
+      // Hosts redirect /index.html to /, and a redirected copy cannot answer a page load.
       writeFileSync(join(out, 'sw.js'), source.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(files.map((f) => (f === '/index.html' ? '/' : f)))));
     },
   };
