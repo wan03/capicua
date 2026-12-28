@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"],
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true,
+    "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true,
+    "allowImportingTsExtensions": true, "noEmit": true,
+    "jsx": "react-jsx", "jsxImportSource": "preact"
+  },
+  "include": ["packages/*/src", "packages/*/test", "apps/web/src", "scripts/*.ts"]
+}

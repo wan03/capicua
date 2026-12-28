@@ -1,0 +1,71 @@
+# Capicúa build plan
+
+The checklist is the truth. Work top to bottom, test each item, then tick it.
+An item is ticked only after its check has actually been run and passed.
+
+## Decisions
+- Name Capicúa, licence AGPL-3.0, free `workers.dev` address, manual deploys, preset reactions only.
+- 17 games: Dominicano, Boricua 200, Boricua 500, Venezolano, Mexicano, Colombiano, Internacional (FID),
+  Cubano, Block, Draw, Fives & Threes, Jamaican, Haitian, Batida, All Fives, Sniff, Ponta de 5.
+- Never: Mexican Train, Chicken Foot, Texas 42.
+- Where sources disagree, the rule is a table option and `RULES.md` says so.
+
+## Architecture
+- `packages/engine`: pure TypeScript, no I/O, no dependencies. Rules are flat data; each game is a preset.
+- `apps/web`: Vite + Preact. Bot games run entirely in the browser.
+- `apps/server`: one Worker + one SQLite Durable Object per table. The table code is the object's name.
+- Randomness is injected. Production uses `crypto`; a seed is never stored in state, because a player
+  could brute-force a small seed from their own hand.
+- Forced passes and forced draws are applied by the engine, so they cost no messages.
+- Clients receive only `viewFor(seat)` and redacted events. Bots also see only a view, so they cannot cheat.
+
+## Free-tier rules for the server
+- No `setTimeout`/`setInterval`. No per-move SQL write; checkpoint per hand and on the last disconnect.
+- Live hand kept in WebSocket attachments (16 KiB limit), so it survives hibernation.
+- Bot moves happen in the same handler as the human move. Clients pace the animation.
+- Turn deadlines are checked when a message arrives; an alarm is used only when a player has disconnected.
+- Static files never invoke the Worker.
+
+## Checklist
+
+### 1. Engine
+- [x] 1.1 Workspace, TypeScript strict, vitest
+- [x] 1.2 Tiles, board (line, spinner, sniff), end totals
+- [x] 1.3 Rules model, 17 presets, validated option overrides
+- [x] 1.4 Dealing, leads, turns, forced pass/draw, block detection
+- [x] 1.5 Hand scoring, bonuses, in-play scoring, match end (points, exact, streak)
+- [x] 1.6 `viewFor` and event redaction
+- [x] 1.7 Bots: easy and normal
+- [x] 1.8 Unit test for every scoring rule and option, from worked examples in the sources
+- [x] 1.9 Property tests: tiles conserved, legal turns, one ending, no leak, every option value of every game
+- [x] 1.10 10,000 seeded bot matches, no illegal move, no crash, no endless match
+- [x] 1.11 Normal bot beats easy bot clearly in every game
+
+### 2. Web, offline
+- [ ] 2.1 Game picker, options, player count, rules summary per game
+- [ ] 2.2 Table: SVG tiles, bending line, spinner cross, hands, scoreboard, hand and match summary
+- [ ] 2.3 Tap to play, choose an end, optional draw, cede the lead, pass knock, mute
+- [ ] 2.4 English and Spanish, detected and switchable
+- [ ] 2.5 Accessibility: labels, focus, contrast, reduced motion, 44 px targets
+- [ ] 2.6 Resume an offline match after a refresh; installable and works with no network
+- [ ] 2.7 Playwright: a full match of every game at phone size, no console errors, screenshots reviewed
+
+### 3. Online tables
+- [ ] 3.1 Create, join by link or code, seat token, nickname, host starts, bots fill seats
+- [ ] 3.2 Moves, redacted broadcasts, reactions, rate limits, message validation
+- [ ] 3.3 Reconnect, hibernation restore, deadline auto-play, disconnect alarm, cleanup after 24 h
+- [ ] 3.4 "Tables are full today" screen with bot mode one tap away
+- [ ] 3.5 Server tests: no frame leaks another hand; illegal, out-of-turn and malformed messages refused
+- [ ] 3.6 Playwright: 4 browsers through a match, a dropped connection, a timeout, the full screen
+- [ ] 3.7 Load script: 50 scripted matches; rows written per match recorded locally
+
+### 4. Ready to give away
+- [ ] 4.1 README, RULES.md + REGLAS.md, CONTRIBUTING, CODE_OF_CONDUCT, issue templates, asset licence
+- [ ] 4.2 CI: types, tests, build
+- [ ] 4.3 Security and code review of the whole tree; findings fixed
+- [ ] 4.4 Clean clone: install, test, build, run
+
+### Needs J
+- [ ] Create the empty public repo `wan03/capicua` (the token here cannot create repos), then OK the push
+- [ ] OK the first deploy; then the live load test settles whether 20:1 applies to the free daily cap
+- [ ] Play on a real phone; read the Spanish text; full online match with real people
