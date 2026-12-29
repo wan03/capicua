@@ -62,6 +62,21 @@ const tests = {
     await Promise.all(all.map((c) => c.until((x) => x.view.phase === 'matchOver', 'the end', 25_000)));
     audit(all);
   },
+  async 'a slam reaches everyone, and only a real one counts'() {
+    const all = await table(BASE, config('internacional'), 4);
+    await start(all);
+    for (const [slam, seen] of [[true, true], ['loud', false], [undefined, false]]) {
+      const on = await mover(all);
+      const n = on.n;
+      const before = all.map((c) => c.frames.length);
+      on.send({ t: 'move', n, move: { ...on.view.legal.find((m) => m.t === 'play'), slam } });
+      await Promise.all(all.map((c) => c.until((x) => x.n > n, 'the tile')));
+      all.forEach((c, i) => {
+        const play = c.frames.slice(before[i]).flatMap(({ m }) => m.steps ?? []).flatMap((x) => x.events).find((e) => e.t === 'play');
+        expect(play && (play.slam === true) === seen, `slam ${slam} arrived as ${play?.slam}`);
+      });
+    }
+  },
   async 'moves out of turn, illegal, late or malformed change nothing'() {
     const all = await table(BASE, config('internacional'), 4);
     await start(all);

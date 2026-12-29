@@ -74,3 +74,7 @@ function evaluate(v: View, t: Tile, arm: 0 | 1 | 2 | 3, unseen: Tile[]): number 
   }
   return score;
 }
+
+/** Bots have style too: they slam the tile that wins the hand, and now and then another one. */
+export const withStyle = (v: View, move: Move, rand: Rand): Move =>
+  move.t === 'play' && (v.mine.length === 1 || rand(12) === 0) ? { ...move, slam: true } : move;

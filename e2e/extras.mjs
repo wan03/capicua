@@ -113,6 +113,44 @@ const checks = {
     await drag(felt.x + felt.width / 2, felt.y + felt.height / 2);
     await page.waitForSelector(`[data-placed="${id}"]`, { timeout: 5000 });
   },
+  async 'slam a tile, and only when asked'() {
+    const { page } = await open('slam');
+    await start(page, 'internacional');
+    await page.waitForSelector('.hand-tile.can');
+    await page.click('.slam');
+    expect((await page.getAttribute('.slam', 'aria-pressed')) === 'true', 'the slam button does not stay down');
+    await page.evaluate(() => { window.slams = 0; new MutationObserver(() => { if (document.querySelector('.burst')) window.slams++; }).observe(document.querySelector('.felt'), { subtree: true, childList: true }); });
+    await playOne(page);
+    await page.waitForFunction(() => window.slams > 0);
+    expect((await page.getAttribute('.slam', 'aria-pressed').catch(() => 'false')) === 'false', 'one tap slams every tile after it');
+  },
+  async 'choose a table and paint a name on it'() {
+    const { page } = await open('tables');
+    await page.click('[data-game=dominicano]');
+    await page.click('.table-now');
+    const cards = await page.$$('.table-card');
+    expect(cards.length >= 30, `only ${cards.length} tables`);
+    expect((await page.evaluate(() => document.activeElement.tagName)) !== 'INPUT', 'the keyboard opens over the tables');
+    await audit(page, 'table picker');
+    await page.fill('[name=family]', 'Familia <b>Pérez');
+    await page.click('[data-table=map-dominicana]');
+    await page.click('.tables .main');
+    await page.reload();
+    await start(page, 'dominicano');
+    expect((await page.getAttribute('.felt', 'data-paint')) === 'map-dominicana', 'the table was not kept');
+    expect((await page.textContent('.cloth')).includes('Familia <b>Pérez'), 'the name is not on the table');
+  },
+  async 'the table keeps its size while people play'() {
+    const { page } = await open('steady');
+    await start(page, 'internacional');
+    const sizes = new Set();
+    for (let i = 0; i < 60 && !(await page.$('.summary')); i++) {
+      sizes.add(await page.$eval('.felt', (e) => e.clientHeight));
+      if (await page.$('.hand-tile.can')) await playOne(page).catch(() => undefined);
+      await page.waitForTimeout(15);
+    }
+    expect(sizes.size === 1, `the table had ${sizes.size} heights: ${[...sizes]}`);
+  },
   async 'back button'() {
     const { page } = await open('back');
     await start(page, 'draw');

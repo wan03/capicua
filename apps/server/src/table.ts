@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
-  applyMove, buildRules, chooseMove, createMatch, cryptoRand, isLegal, redact, startHand, viewFor,
+  applyMove, buildRules, chooseMove, createMatch, cryptoRand, isLegal, redact, startHand, viewFor, withStyle,
   type GameEvent, type Move, type State,
 } from '@capicua/engine';
 import type { Env } from './index.ts';
@@ -310,7 +310,7 @@ export class Table extends DurableObject<Env> {
   private advance(d: Data, steps: { events: GameEvent[]; state: State }[], auto: number | null): void {
     let s = d.match!;
     while (s.phase === 'play' && (!d.seats[s.turn] || d.seats[s.turn]!.waiting)) {
-      const step = applyMove(s, s.turn, chooseMove(viewFor(s, s.turn), d.config.level, cryptoRand));
+      const step = botMove(s, d.config.level);
       steps.push(step);
       s = step.state;
     }
@@ -325,7 +325,8 @@ export class Table extends DurableObject<Env> {
       // Leave time for the moves to be shown before the clock counts.
       const events = steps.flatMap((x) => x.events);
       const count = (t: GameEvent['t']): number => events.filter((e) => e.t === t).length;
-      d.deadline = Date.now() + seconds * 1000 + count('play') * 1600 + count('pass') * 1100 + count('deal') * 2400;
+      d.deadline = Date.now() + seconds * 1000 + count('play') * 1600 + count('pass') * 1100 + count('deal') * 2400
+        + events.filter((e) => e.t === 'play' && e.slam).length * 700;
     } else {
       d.deadline = null;
     }
@@ -371,6 +372,11 @@ export class Table extends DurableObject<Env> {
   private position(d: Data, seat: number): ToClient {
     return { t: 'sync', n: d.n, view: viewFor(d.match!, seat), log: d.log, left: timeLeft(d) };
   }
+}
+
+function botMove(s: State, level: Config['level']): { state: State; events: GameEvent[] } {
+  const v = viewFor(s, s.turn);
+  return applyMove(s, s.turn, withStyle(v, chooseMove(v, level, cryptoRand), cryptoRand));
 }
 
 const attached = (ws: WebSocket): Attached =>

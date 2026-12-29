@@ -6,7 +6,9 @@ import { Choice, Menu, RulesList } from './app.tsx';
 import type { Lang, Text } from './i18n.ts';
 import { hasSeat, savedName, type OnlineTable } from './online.ts';
 import { useScene, type Playback } from './playback.ts';
+import { TablePicker } from './picker.tsx';
 import { Table } from './table.tsx';
+import { savedStyle, tableFor } from './tables.tsx';
 
 export function NameField(p: { t: Text; value: string; onInput: (v: string) => void }): JSX.Element {
   return (
@@ -167,6 +169,7 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   const scene = useScene(p.playback);
   const [menu, setMenu] = useState(false);
   const [reacting, setReacting] = useState(false);
+  const [style, setStyle] = useState(savedStyle);
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 500);
@@ -187,7 +190,7 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   return (
     <>
       <Table t={t} title={t.games[table.config.game][0]} scene={scene} names={names} away={table.seats.map((s) => s?.away ?? false)}
-        said={said} clock={clock} notice={notice} canContinue={online.status === 'open'}
+        paint={tableFor(style, table.config.game)} family={style.family} said={said} clock={clock} notice={notice} canContinue={online.status === 'open'}
         onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave}>
         <div class="react">
           <button class="small" aria-expanded={reacting} onClick={() => setReacting(!reacting)}>{t.react}</button>
@@ -201,6 +204,7 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
       {menu && (
         <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveOnline} onLeave={p.onLeave} onClose={() => setMenu(false)}>
           <p class="facts">{t.code}: <b>{table.code}</b></p>
+          <TablePicker t={t} game={table.config.game} style={style} onStyle={setStyle} />
         </Menu>
       )}
     </>

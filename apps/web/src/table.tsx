@@ -8,6 +8,7 @@ import { bounds, fitBoard, layoutBoard, type Fit, type Spot } from './layout.ts'
 import { Confetti, Medallion, Palms } from './art.tsx';
 import { PACE, paced, still } from './pace.ts';
 import type { Last, Note, Scene } from './playback.ts';
+import { Painting, TABLES, type TableId } from './tables.tsx';
 import { TileArt, TileSvg } from './tile.tsx';
 import type { Text } from './i18n.ts';
 
@@ -16,6 +17,9 @@ export interface TableProps {
   title: string;
   scene: Scene;
   names: string[];
+  /** How the table is painted, and the family name on it. */
+  paint: TableId;
+  family: string;
   /** Seats whose player has lost their connection. */
   away?: boolean[];
   /** Preset reactions on show, by seat. */
@@ -38,6 +42,8 @@ export function Table(p: TableProps): JSX.Element {
   const { view: v } = scene;
   const [picked, setPicked] = useState<Tile | null>(null);
   const [asked, setAsked] = useState<number | null>(null);
+  /** The next tile comes down hard. */
+  const [slam, setSlam] = useState(false);
   /** Where on the screen the player's own tile was when it left their hand. */
   const from = useRef<DOMRect | null>(null);
   const myTurn = v.phase === 'play' && v.turn === v.seat && !scene.dealing;
@@ -47,17 +53,19 @@ export function Table(p: TableProps): JSX.Element {
 
   useEffect(() => setPicked(null), [v]);
   useEffect(() => setAsked(null), [v.handNumber, v.phase]);
-  const put = (tile: Tile, arm: ArmIndex): void => {
+  const put = (tile: Tile, arm: ArmIndex, hard = slam): void => {
     from.current = document.querySelector(`[data-tile="${tile}"] .tile`)?.getBoundingClientRect() ?? null;
-    p.onMove({ t: 'play', tile, arm });
+    setSlam(false);
+    p.onMove({ t: 'play', tile, arm, ...(hard ? { slam: true } : {}) });
   };
-  const tap = (tile: Tile): void => {
+  const tap = (tile: Tile, hard: boolean): void => {
     const options = armsOf(tile);
-    if (options.length === 1) put(tile, options[0]!);
+    if (hard) setSlam(true);
+    if (options.length === 1) put(tile, options[0]!, hard || slam);
     else if (options.length > 1) setPicked(picked === tile ? null : tile);
   };
   /** A tile let go over the table lands on the nearest end where it fits. */
-  const drop = (tile: Tile, x: number, y: number): void => {
+  const drop = (tile: Tile, x: number, y: number, hard: boolean): void => {
     const felt = document.querySelector('.felt')!.getBoundingClientRect();
     if (y > felt.bottom) return setPicked(null);
     const options = armsOf(tile);
@@ -65,7 +73,7 @@ export function Table(p: TableProps): JSX.Element {
       const r = document.querySelector(`.ghost[data-arm="${arm}"]`)?.getBoundingClientRect();
       return { arm, far: r ? Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) : 0 };
     }).sort((a, b) => a.far - b.far);
-    if (near[0]) put(tile, near[0].arm);
+    if (near[0]) put(tile, near[0].arm, hard || slam);
   };
 
   let status = '';
@@ -86,7 +94,7 @@ export function Table(p: TableProps): JSX.Element {
         <Scores t={t} v={v} people={people} title={p.title} main />
       </header>
 
-      <Felt t={t} scene={scene} people={people} picked={picked} arms={arms} from={from} asked={asked}
+      <Felt t={t} scene={scene} people={people} picked={picked} arms={arms} from={from} asked={asked} paint={p.paint} family={p.family}
         onArm={(arm) => put(picked!, arm)} onSkip={p.onSkipDeal}>
         <ul class="others" data-n={people.length - 1}>
           {people.filter((x) => x !== me).map((x) => (
@@ -111,11 +119,12 @@ export function Table(p: TableProps): JSX.Element {
           {asked !== null && v.phase === 'play' && <Played t={t} v={v} who={people.find((x) => x.seat === asked)!} onClose={() => setAsked(null)} />}
           <p class={`status ${asked !== null ? 'sr' : ''}`}>{status}{myTurn && p.clock != null && <b class={p.clock <= 5 ? 'low' : ''}> {p.clock}</b>}</p>
           <Bubble t={t} note={scene.notes[v.seat]} said={p.said?.[v.seat]} />
+          {v.phase === 'play' && v.mine.length > 0 && <button class="small slam" aria-pressed={slam} onClick={() => setSlam(!slam)}><SlamIcon /><span>{t.slam}</span></button>}
           {myTurn && v.legal.some((m) => m.t === 'draw') && <button class="small" onClick={() => p.onMove({ t: 'draw' })}>{t.draw}</button>}
           {myTurn && v.legal.some((m) => m.t === 'cede') && <button class="small" onClick={() => p.onMove({ t: 'cede' })}>{t.cede}</button>}
           {p.children}
         </div>
-        <Hand key={v.handNumber} t={t} tiles={v.mine} active={myTurn} dealing={scene.dealing} playable={plays.map((m) => m.tile)} picked={picked}
+        <Hand key={v.handNumber} t={t} tiles={v.mine} active={myTurn} dealing={scene.dealing} slam={slam} playable={plays.map((m) => m.tile)} picked={picked}
           onTap={tap} onLift={setPicked} onDrop={drop} />
       </section>
 
@@ -166,6 +175,10 @@ function Finale({ t, scene, people }: { t: Text; scene: Scene; people: Person[] 
     </div>
   );
 }
+
+const SlamIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 1l2.2 6 5.6-3.2-2.4 6L23 12l-5.6 2.2 2.4 6-5.6-3.2L12 23l-2.2-6-5.6 3.2 2.4-6L1 12l5.6-2.2-2.4-6L9.8 7z" fill="currentColor" /></svg>
+);
 
 const MenuIcon = () => (
   <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
@@ -234,8 +247,8 @@ function Seat(p: {
 }
 
 function Hand(p: {
-  t: Text; tiles: Tile[]; active: boolean; dealing: boolean; playable: Tile[]; picked: Tile | null;
-  onTap: (x: Tile) => void; onLift: (x: Tile | null) => void; onDrop: (x: Tile, px: number, py: number) => void;
+  t: Text; tiles: Tile[]; active: boolean; dealing: boolean; slam: boolean; playable: Tile[]; picked: Tile | null;
+  onTap: (x: Tile, hard: boolean) => void; onLift: (x: Tile | null) => void; onDrop: (x: Tile, px: number, py: number, hard: boolean) => void;
 }): JSX.Element {
   // Keep tiles where the player last saw them; new ones join at the end.
   const order = useRef<Tile[]>([]);
@@ -244,10 +257,22 @@ function Hand(p: {
   order.current = kept.length ? [...kept, ...fresh] : [...fresh].sort((a, b) => a - b);
   const drag = useRef<{ tile: Tile; x: number; y: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  /** Holding a tile down winds it up for a slam. */
+  const held = useRef(false);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(hold.current), []);
 
   const down = (e: PointerEvent, tile: Tile): void => {
     dragged.current = false;
-    if (e.button === 0) drag.current = { tile, x: e.clientX, y: e.clientY, moved: false };
+    held.current = false;
+    if (e.button !== 0) return;
+    drag.current = { tile, x: e.clientX, y: e.clientY, moved: false };
+    const el = e.currentTarget as HTMLElement;
+    clearTimeout(hold.current);
+    hold.current = setTimeout(() => {
+      held.current = true;
+      el.classList.add('wound');
+    }, 420);
   };
   const move = (e: PointerEvent): void => {
     const d = drag.current;
@@ -258,6 +283,7 @@ function Hand(p: {
     if (!d.moved) {
       if (Math.hypot(dx, dy) < 9) return;
       d.moved = true;
+      if (!held.current) clearTimeout(hold.current);
       el.setPointerCapture(e.pointerId);
       el.classList.add('lifted');
       p.onLift(d.tile);
@@ -267,25 +293,28 @@ function Hand(p: {
   const up = (e: PointerEvent, cancelled = false): void => {
     const d = drag.current;
     drag.current = null;
-    if (!d?.moved) return;
+    clearTimeout(hold.current);
     const el = e.currentTarget as HTMLElement;
+    el.classList.remove('wound');
+    if (!d?.moved) return;
     // The browser may send a click after a drag; it must not play the tile a second time.
     dragged.current = true;
     if (cancelled) p.onLift(null);
-    else p.onDrop(d.tile, e.clientX, e.clientY);
+    else p.onDrop(d.tile, e.clientX, e.clientY, held.current);
     el.classList.remove('lifted');
     el.style.transform = '';
   };
 
   return (
-    <div class="hand" data-dealing={p.dealing} data-many={p.tiles.length > 7 ? (p.tiles.length > 12 ? 'most' : 'more') : undefined}>
+    <div class="hand" data-dealing={p.dealing} data-slam={p.slam && p.active} data-many={p.tiles.length > 7 ? (p.tiles.length > 12 ? 'most' : 'more') : undefined}>
       {order.current.map((x, i) => {
         const name = p.t.tileName(lo(x), hi(x));
         const can = p.active && p.playable.includes(x);
         return (
           <button key={x} class={`hand-tile ${can ? 'can' : ''} ${p.picked === x ? 'picked' : ''} ${p.active && !can ? 'cannot' : ''}`}
             style={{ '--i': i }} aria-disabled={!can} aria-pressed={p.picked === x} aria-label={can || !p.active ? p.t.playTile(name) : p.t.cannotPlay(name)}
-            data-tile={x} onClick={() => { if (can && !dragged.current) p.onTap(x); dragged.current = false; }}
+            data-tile={x} onClick={() => { if (can && !dragged.current) p.onTap(x, held.current); dragged.current = held.current = false; }}
+            onContextMenu={(e) => e.preventDefault()}
             onPointerDown={(e) => can && down(e, x)} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => up(e, true)}>
             <TileSvg a={lo(x)} b={hi(x)} />
           </button>
@@ -299,12 +328,12 @@ function Hand(p: {
 function margins(people: Person[], w: number, h: number): Record<Place, number> {
   const has = (at: Place) => people.some((x) => x.place === at);
   const wide = w > 700;
-  const side = wide ? 118 : h < 330 ? 78 : 47;
-  return { left: has('left') ? side : 14, right: has('right') ? side : 14, top: has('top') ? (wide ? 92 : 66) : 14, bottom: 16 };
+  const side = wide ? 122 : h < 330 ? 86 : 55;
+  return { left: has('left') ? side : 14, right: has('right') ? side : 14, top: has('top') ? (wide ? 92 : 68) : 14, bottom: 16 };
 }
 
 function Felt(p: {
-  t: Text; scene: Scene; people: Person[]; picked: Tile | null; arms: ArmIndex[]; from: { current: DOMRect | null }; asked: number | null;
+  t: Text; scene: Scene; people: Person[]; picked: Tile | null; arms: ArmIndex[]; from: { current: DOMRect | null }; asked: number | null; paint: TableId; family: string;
   onArm: (a: ArmIndex) => void; onSkip: () => void; children: ComponentChildren;
 }): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
@@ -357,7 +386,8 @@ function Felt(p: {
     const el = flight && box.current!.querySelector<SVGGElement>(`[data-placed="${flight.tile}"]`);
     if (!el || !flying || !flyer || still()) return;
     const mine = flight.seat === v.seat;
-    const ms = paced(mine ? PACE.flyMine : PACE.fly);
+    const { slam } = flight;
+    const ms = paced(slam ? (mine ? PACE.slamMine : PACE.slam) : mine ? PACE.flyMine : PACE.fly);
     const felt = box.current!.getBoundingClientRect();
     const hand = mine ? p.from.current : null;
     p.from.current = null;
@@ -370,7 +400,14 @@ function Felt(p: {
     const from = hand ? 0 : { left: 90, right: -90, top: 180, bottom: 0 }[flyer.place];
     const turn = flying.angle + (((from - flying.angle + 180) % 360) + 360) % 360 - 180;
     const pose = (x: number, y: number, a: number, s: number) => `translate(${x}px, ${y}px) rotate(${a}deg) scale(${s})`;
-    el.animate([
+    const up = { x: end.x, y: Math.max(size.h * 0.12, end.y - size.h * 0.1) };
+    el.animate(slam ? [
+      // Up over the head, a moment to let everyone look, and down.
+      { transform: pose(start.x, start.y, turn, k0), easing: 'cubic-bezier(.2,.7,.3,1)' },
+      { transform: pose(up.x, up.y, flying.angle - 24, k * 3.3), offset: 0.52, easing: 'ease-in-out' },
+      { transform: pose(up.x + 3, up.y - 6, flying.angle - 30, k * 3.6), offset: 0.8, easing: 'cubic-bezier(.8,0,1,.7)' },
+      { transform: pose(end.x, end.y, flying.angle, k) },
+    ] : [
       { transform: pose(start.x, start.y, turn, k0), easing: 'cubic-bezier(.3,.1,.4,1)' },
       { transform: pose(start.x + (end.x - start.x) * 0.8, start.y + (end.y - start.y) * 0.8 - 12, flying.angle + (turn - flying.angle) * 0.12, k * 1.55), offset: 0.7, easing: 'cubic-bezier(.6,0,.9,.6)' },
       { transform: pose(end.x, end.y, flying.angle, k) },
@@ -383,24 +420,53 @@ function Felt(p: {
     el.querySelector('.tile-shade')!.animate([{ opacity: 0.1 }, { opacity: 0.16, offset: 0.7 }, { opacity: 0.35 }], { duration: ms });
     const late = { duration: paced(520), delay: ms * 0.97, easing: 'ease-out' };
     box.current!.querySelector('.thump')?.animate([{ transform: 'scale(.35)', opacity: 0.9 }, { transform: 'scale(1.25)', opacity: 0 }], late);
-    if (p.scene.finale || isDouble(flight.tile)) {
-      const far = p.scene.finale ? 7 : 3;
-      box.current!.animate([{ transform: 'none' }, { transform: `translateY(${far}px)` }, { transform: `translateY(${-far / 2}px)` }, { transform: 'none' }], { duration: paced(260), delay: ms * 0.97 });
+    if (!slam) return;
+
+    // The hit: the table jumps, and so does everything on it.
+    const hit = (what: Element | null | undefined, frames: Keyframe[], length: number, wait = 0): void => {
+      what?.animate(frames, { duration: paced(length), delay: ms * 0.985 + paced(wait), easing: 'ease-out' });
+    };
+    const table = box.current!;
+    hit(table, [
+      { transform: 'none' }, { transform: 'translate(3px, 15px) rotate(.5deg)', offset: 0.12 }, { transform: 'translate(-4px, -9px) rotate(-.45deg)', offset: 0.32 },
+      { transform: 'translate(2px, 6px) rotate(.2deg)', offset: 0.55 }, { transform: 'translateY(-2px)', offset: 0.78 }, { transform: 'none' },
+    ], 560);
+    for (const other of spots) {
+      if (other.tile === flight.tile) continue;
+      const at = px(other);
+      const far = Math.hypot(at.x - end.x, at.y - end.y) / unit;
+      const jump = Math.max(0.05, 0.34 - far * 0.022);
+      const lean = (other.tile % 2 ? 1 : -1) * Math.max(2, 13 - far);
+      hit(table.querySelector(`[data-placed="${other.tile}"] .drop`), [
+        { transform: 'none' }, { transform: `scale(${1 + jump}) rotate(${lean}deg)`, offset: 0.35 }, { transform: `rotate(${-lean / 3}deg)`, offset: 0.75 }, { transform: 'none' },
+      ], 420, far * 13);
     }
+    document.querySelectorAll('.backs i, .last, .who, .hand-tile .tile').forEach((x, i) => hit(x, [
+      { transform: 'none' }, { transform: `translateY(${-6 - (i % 3) * 3}px) rotate(${i % 2 ? 7 : -7}deg)`, offset: 0.4 }, { transform: 'none' },
+    ], 380, 40 + (i % 5) * 14));
+    hit(table.querySelector('.burst'), [{ transform: 'scale(.2) rotate(-14deg)', opacity: 1 }, { transform: 'scale(1.1) rotate(4deg)', opacity: 1, offset: 0.25 }, { transform: 'scale(1.2) rotate(6deg)', opacity: 1, offset: 0.55 }, { transform: 'scale(1.35) rotate(8deg)', opacity: 0 }], 800);
+    hit(table.querySelector('.cracks'), [{ transform: 'scale(.3)', opacity: 1 }, { transform: 'none', opacity: 1, offset: 0.12 }, { transform: 'none', opacity: 0.9, offset: 0.6 }, { transform: 'none', opacity: 0 }], 1500);
+    table.querySelectorAll('.dust').forEach((x, i) => {
+      const a = (i / 12) * Math.PI * 2 + 0.3;
+      const go = unit * (2.6 + (i % 3) * 0.8);
+      hit(x, [{ transform: 'scale(.3)', opacity: 0.75 }, { transform: `translate(${Math.cos(a) * go}px, ${Math.sin(a) * go}px) scale(${1.5 + (i % 2)})`, opacity: 0 }], 700);
+    });
+    hit(table.querySelector('.shout'), [{ transform: 'scale(.2) rotate(-20deg)', opacity: 0 }, { transform: 'scale(1.25) rotate(-9deg)', opacity: 1, offset: 0.18 }, { transform: 'scale(1) rotate(-7deg)', opacity: 1, offset: 0.75 }, { transform: 'scale(1) rotate(-7deg)', opacity: 0 }], 1100);
   }, [flight]);
 
   const lead = v.phase === 'play' && !p.scene.dealing ? p.people.find((x) => x.seat === v.turn) : undefined;
   return (
-    <div class="felt" ref={box} data-asked={p.asked !== null}>
+    <div class="felt" ref={box} data-asked={p.asked !== null} data-paint={p.paint} style={{ borderColor: TABLES[p.paint].rim }}>
       <div class="cloth">
+      <Painting id={p.paint} w={size.w} h={size.h} family={p.family} />
       {p.people.map((x) => <i key={x.seat} class={`edge at-${x.place}`} data-tone={x.tone} />)}
       <i class={`lamp at-${lead?.place ?? 'none'}`} data-tone={lead?.tone} />
-      <Medallion />
+      {p.paint === 'clasica' && <Medallion />}
       <Palms />
       </div>
       <svg class="board" width={size.w} height={size.h} role="group" aria-label={board.root === null ? p.t.emptyBoard : p.t.board(ends)}>
         {flying && flyer && (
-          <g style={{ transform: `translate(${px(flying).x}px, ${px(flying).y}px)` }} data-tone={flyer.tone}><circle class="thump" r={unit * 1.7} /></g>
+          <g style={{ transform: `translate(${px(flying).x}px, ${px(flying).y}px)` }} data-tone={flyer.tone}><circle class="thump" r={unit * 1.7} />{flight?.slam && <Impact unit={unit} />}</g>
         )}
         {[...spots].sort((x, y) => Number(x.tile === flight?.tile) - Number(y.tile === flight?.tile)).map((s) => {
           const who = owner.get(s.tile);
@@ -424,6 +490,10 @@ function Felt(p: {
           </g>
         ))}
       </svg>
+      {flying && flight?.slam && !p.scene.finale && (
+        <span key={`!${flying.tile}`} class="shout" aria-hidden="true" data-tone={flyer?.tone}
+          style={{ left: `${Math.max(70, Math.min(size.w - 70, px(flying).x))}px`, top: `${Math.max(90, px(flying).y - unit * 2.4)}px` }}>{p.t.bang}</span>
+      )}
       {flying && flyer && flyer.seat !== v.seat && !p.scene.finale && (
         <span key={flying.tile} class="tag" data-tone={flyer.tone} aria-hidden="true"
           style={{ left: `${Math.max(48, Math.min(size.w - 48, px(flying).x))}px`, top: `${px(flying).y - unit * (Math.abs(flying.angle % 180) === 90 ? 0.5 : 1) - 5}px`, animationDelay: `${paced(PACE.fly * 0.9)}ms` }}>
@@ -433,6 +503,28 @@ function Felt(p: {
       {p.scene.dealing && <Deal people={p.people} each={v.rules.handSize} w={size.w} h={size.h} onSkip={p.onSkip} label={p.t.skip} />}
       {p.children}
     </div>
+  );
+}
+
+/** What a slammed tile leaves around it for a moment: a burst, cracks and dust. */
+function Impact({ unit }: { unit: number }): JSX.Element {
+  const spikes = Array.from({ length: 28 }, (_, i) => {
+    const r = unit * (i % 2 ? 1.5 : 2.3 + ((i * 7) % 5) * 0.22);
+    const a = (i / 28) * Math.PI * 2;
+    return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+  }).join(' ');
+  const cracks = Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2 + 0.2;
+    const at = (r: number, off: number) => `${(Math.cos(a + off) * r * unit).toFixed(1)} ${(Math.sin(a + off) * r * unit).toFixed(1)}`;
+    const long = 2.6 + ((i * 5) % 4) * 0.5;
+    return `M${at(1, 0)}L${at(long * 0.5, 0.16)}L${at(long * 0.72, -0.08)}L${at(long, 0.1)}M${at(long * 0.5, 0.16)}L${at(long * 0.8, 0.36)}`;
+  }).join('');
+  return (
+    <>
+      <path class="cracks" d={cracks} />
+      <polygon class="burst" points={spikes} />
+      {Array.from({ length: 12 }, (_, i) => <circle key={i} class="dust" r={unit * 0.42} />)}
+    </>
   );
 }
 

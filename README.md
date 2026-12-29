@@ -6,14 +6,16 @@ Free dominoes for everyone, with no account and no ads. Play against bots, even 
 
 <p>
 <img src="docs/home.png" width="260" alt="The start page, with the name spelled out in seven dominoes">
-<img src="docs/table.png" width="260" alt="A Dominican game in progress on a phone">
+<img src="docs/table.png" width="260" alt="A Dominican game on a table painted with a map of the island">
 <img src="docs/lobby.png" width="260" alt="Inviting friends to a table with a code and a link">
 </p>
 
 - **17 games**, from Dominicano, Boricua 200 and 500, Cubano, Jamaican and Haitian to All Fives and Fives and Threes. [All the rules](docs/RULES.md).
 - **House rules.** Each table chooses its target, bonuses and what happens in a blocked game.
+- **Decorated tables.** Flags, maps, rum and lime, a carnival mask, a coquí and more: 31 to choose from, with your family's name painted on. [See them all](docs/tables.png).
+- **Slam it.** Put a tile down quietly, or make the whole table jump.
 - **English and Spanish.**
-- **Small.** About 32 KB of JavaScript, and playable by keyboard and screen reader.
+- **Small.** About 59 KB of JavaScript, and playable by keyboard and screen reader.
 - **No tracking.** There is no analytics and there are no accounts. A table keeps the names people type and is deleted a day after everyone leaves.
 
 ## Run it
@@ -60,12 +62,14 @@ Other players' tiles never reach your browser, and bots see only what a player i
 
 ## Licence
 
-Code: [AGPL-3.0](LICENSE). The tiles, icon and sounds were made for this project and have the same licence. The font is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the SIL Open Font License. Licences for everything that ships in the page are in [`THIRD-PARTY.txt`](apps/web/public/THIRD-PARTY.txt).
+Code: [AGPL-3.0](LICENSE). The tiles, icon and sounds were made for this project and have the same licence. The map outlines come from [Natural Earth](https://www.naturalearthdata.com), in the public domain. The font is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), under the SIL Open Font License. Licences for everything that ships in the page are in [`THIRD-PARTY.txt`](apps/web/public/THIRD-PARTY.txt).
 
 ## En español
 
 Dominó gratis para todo el mundo, sin cuenta y sin anuncios. Juega contra bots, aunque no tengas internet, o mándale un enlace a tu gente y jueguen juntos.
 
 Trae 17 juegos, entre ellos el dominicano, el boricua a 200 y a 500, el venezolano, el mexicano, el colombiano y el cubano. Cada mesa escoge sus reglas de la casa. [Aquí están todas las reglas](docs/REGLAS.md).
+
+Escoge tu mesa entre 31 pintadas, con banderas, mapas, ron con limón o el coquí, y ponle el nombre de tu familia. Y si la ficha lo merece, dale duro.
 
 ¿En tu casa se juega distinto? [Cuéntanos cómo](https://github.com/wan03/capicua/issues/new/choose). Puedes escribir en español.

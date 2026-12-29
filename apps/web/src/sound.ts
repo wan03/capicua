@@ -38,7 +38,11 @@ export function sound(name: 'play' | 'slam' | 'pass' | 'score' | 'win' | 'wash')
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
     if (name === 'play') thud(0, 420, 0.09, 0.35, 0.3);
-    if (name === 'slam') { thud(0, 420, 0.1, 0.45, 0.5); thud(0.01, 95, 0.22, 0.7, 0); }
+    if (name === 'slam') {
+      // The crack of the tile, the boom of the table, and everything on it jumping.
+      thud(0, 520, 0.08, 0.6, 1); thud(0, 110, 0.4, 1, 0.6); thud(0.02, 62, 0.5, 0.9, 0);
+      for (let i = 0; i < 9; i++) thud(0.09 + i * 0.035 + Math.random() * 0.02, 500 + Math.random() * 400, 0.04, 0.09 - i * 0.008, 0.14 - i * 0.013);
+    }
     if (name === 'wash') for (let i = 0; i < 16; i++) thud(i * 0.075 + Math.random() * 0.04, 500 + Math.random() * 500, 0.04, 0.05, 0.12);
     if (name === 'pass') for (const at of [0, 0.13]) thud(at, 150, 0.12, 0.5, 0.08);
     if (name === 'score') for (const [i, p] of [660, 880].entries()) thud(i * 0.09, p, 0.16, 0.2, 0);

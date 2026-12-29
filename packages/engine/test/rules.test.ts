@@ -339,3 +339,14 @@ describe('two players level on the target', () => {
     expect(state.winner).toBe(0);
   });
 });
+
+describe('slamming a tile', () => {
+  it('is told to the table and changes nothing else', () => {
+    const s = rig({ game: 'internacional', hands: ['36 11', '22', '33', '44'], board: '66@0', turn: 0 });
+    const soft = applyMove(s, 0, { t: 'play', tile: t1('36'), arm: 0 });
+    const hard = applyMove(s, 0, { t: 'play', tile: t1('36'), arm: 0, slam: true });
+    expect(hard.events.find((e) => e.t === 'play')).toMatchObject({ slam: true });
+    expect(soft.events.find((e) => e.t === 'play')).not.toHaveProperty('slam', true);
+    expect(hard.state).toEqual(soft.state);
+  });
+});

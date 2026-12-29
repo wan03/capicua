@@ -19,6 +19,8 @@ export const PACE = {
   /** From one tile to the next: the flight, a look at it, and the next player thinking. */
   move: 1550, pass: 1050, end: 2300, deal: 2100,
   fly: 640, flyMine: 380,
+  /** A slam winds up before it comes down. */
+  slam: 1050, slamMine: 800,
 };
 
 export const still = (): boolean => speed > 50 || matchMedia('(prefers-reduced-motion: reduce)').matches;

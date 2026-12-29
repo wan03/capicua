@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { isDouble, type GameEvent, type Tile, type View } from '@capicua/engine';
+import type { GameEvent, Tile, View } from '@capicua/engine';
 import { PACE, paced, still } from './pace.ts';
 import { sound } from './sound.ts';
 
@@ -21,7 +21,7 @@ export interface Scene {
   /** What each player did last, which stays beside them until they act again. */
   last: Record<number, Last>;
   /** The tile on its way to the table. */
-  flight: { seat: number; tile: Tile } | null;
+  flight: { seat: number; tile: Tile; slam: boolean } | null;
   /** True while the tiles are washed and handed out. */
   dealing: boolean;
   /** How the hand just ended, to announce it over the table. */
@@ -131,13 +131,18 @@ export class Playback {
     if (mover) {
       last[mover.seat] = { t: 'play', tile: mover.tile };
       // The knock lands with the tile, not when it leaves the hand.
-      const fly = still() ? 0 : mover.seat === view.seat ? PACE.flyMine : PACE.fly;
-      const loud = over !== undefined || isDouble(mover.tile);
-      setTimeout(() => sound(loud ? 'slam' : 'play'), paced(fly * 0.8));
+      const slam = mover.slam === true;
+      const mine = mover.seat === view.seat;
+      const fly = still() ? 0 : slam ? (mine ? PACE.slamMine : PACE.slam) * 0.97 : (mine ? PACE.flyMine : PACE.fly) * 0.8;
+      setTimeout(() => {
+        sound(slam ? 'slam' : 'play');
+        // Phones that can shake do.
+        if (slam && !still()) navigator.vibrate?.([70, 30, 25]);
+      }, paced(fly));
     }
     this.set({
       view, notes, last,
-      flight: mover ? { seat: mover.seat, tile: mover.tile } : null,
+      flight: mover ? { seat: mover.seat, tile: mover.tile, slam: mover.slam === true } : null,
       finale: over ? {
         how: over.result.how === 'blocked' ? 'blocked' : scores.some((e) => e.kind === 'capicua') ? 'capicua' : 'out',
         seat: over.result.seat,
@@ -165,9 +170,9 @@ export class Playback {
         if (a.note.t === 'pass') sound('pass');
         this.wait(PACE.pass, showNext);
       } else if (this.queue.length) {
-        this.wait(PACE.move, () => this.next());
+        this.wait(PACE.move + (mover?.slam ? 700 : 0), () => this.next());
       } else if (view.phase !== 'play') {
-        this.wait(PACE.end, () => {
+        this.wait(PACE.end + (mover?.slam ? 700 : 0), () => {
           if (view.phase === 'matchOver' && view.winner === (view.rules.teams ? view.seat % 2 : view.seat)) sound('win');
           this.next();
         });

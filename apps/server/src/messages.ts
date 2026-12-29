@@ -28,7 +28,7 @@ function parseConfig(x: unknown): Config | null {
 function parseMove(x: unknown): Move | null {
   if (!isObject(x)) return null;
   if (x.t === 'draw' || x.t === 'cede') return { t: x.t };
-  if (x.t === 'play' && isCount(x.tile) && isCount(x.arm) && x.arm < 4) return { t: 'play', tile: x.tile, arm: x.arm as 0 };
+  if (x.t === 'play' && isCount(x.tile) && isCount(x.arm) && x.arm < 4) return { t: 'play', tile: x.tile, arm: x.arm as 0, ...(x.slam === true ? { slam: true } : {}) };
   return null;
 }
 

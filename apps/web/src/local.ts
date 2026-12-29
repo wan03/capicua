@@ -1,5 +1,5 @@
 import {
-  applyMove, buildRules, chooseMove, createMatch, cryptoRand, isGameId, isLegal, startHand, viewFor,
+  applyMove, buildRules, chooseMove, createMatch, cryptoRand, isGameId, isLegal, startHand, viewFor, withStyle,
   type BotLevel, type GameEvent, type GameId, type Move, type Overrides, type State,
 } from '@capicua/engine';
 import { Playback, type Step } from './playback.ts';
@@ -64,7 +64,8 @@ export class LocalGame {
   private runBots(steps: Step[]): void {
     while (this.state.phase === 'play' && this.state.turn !== ME) {
       const seat = this.state.turn;
-      steps.push(this.apply(seat, chooseMove(viewFor(this.state, seat), this.setup.level, cryptoRand)));
+      const v = viewFor(this.state, seat);
+      steps.push(this.apply(seat, withStyle(v, chooseMove(v, this.setup.level, cryptoRand), cryptoRand)));
     }
     if (this.state.phase === 'matchOver') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, JSON.stringify({ setup: this.setup, state: this.state, log: this.log } satisfies Saved));

@@ -13,7 +13,9 @@ import { useScene } from './playback.ts';
 import { isMuted, setMuted } from './sound.ts';
 import { Mosaic, Palms, Title } from './art.tsx';
 import { getTempo, setTempo, type Tempo } from './pace.ts';
+import { TablePicker } from './picker.tsx';
 import { Table } from './table.tsx';
+import { savedStyle, tableFor } from './tables.tsx';
 import { Capicua } from './tile.tsx';
 
 const GROUPS: { key: keyof Text['groups']; games: GameId[] }[] = [
@@ -205,6 +207,7 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
   const [level, setLevel] = useState<BotLevel>('normal');
   const [options, setOptions] = useState<Overrides>({});
   const [online, setOnline] = useState(false);
+  const [style, setStyle] = useState(savedStyle);
   const [name, place] = t.games[game];
   return (
     <main class="setup">
@@ -220,6 +223,7 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
         <button aria-expanded={online} onClick={() => setOnline(!online)}>{t.playOnline}</button>
       </div>
       {online && <CreateForm t={t} onCreate={(who, turnSeconds) => p.onCreate(who, { game, players: players as Config['players'], options, level, turnSeconds })} />}
+      <TablePicker t={t} game={game} style={style} onStyle={setStyle} />
       <details><summary>{t.options}</summary><RuleOptions t={t} game={game} players={players} options={options} onChange={setOptions} /></details>
       <h2>{t.howItWorks}</h2>
       <RulesList rules={buildRules(game, players, options)} lang={p.lang} />
@@ -257,15 +261,18 @@ function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: Lo
   const { t, match } = p;
   const scene = useScene(match.playback);
   const [menu, setMenu] = useState(false);
+  const [style, setStyle] = useState(savedStyle);
   useEffect(() => () => match.playback.stop(), [match]);
   const seats = scene.view.rules.players;
   const names = seats === 2 ? [t.you, BOT_NAMES[1]!] : [t.you, ...BOT_NAMES.slice(0, seats - 1)];
   return (
     <>
-      <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue
+      <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue paint={tableFor(style, match.setup.game)} family={style.family}
         onMove={(m) => match.move(m)} onSkipDeal={() => match.playback.skipDeal()} onNext={() => match.nextHand()} onAgain={p.onAgain}
         onMenu={() => setMenu(true)} onLeave={p.onLeave} />
-      {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)} />}
+      {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)}>
+        <TablePicker t={t} game={match.setup.game} style={style} onStyle={setStyle} />
+      </Menu>}
     </>
   );
 }

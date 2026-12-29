@@ -6,7 +6,8 @@ import type { LeadRule, Rules } from './rules.ts';
 import { fullSet, has, isDouble, lo, pips, shuffle, sumPips, type Rand, type Tile } from './tiles.ts';
 
 export type Move =
-  | { t: 'play'; tile: Tile; arm: ArmIndex }
+  /** `slam` is only for show: the tile is brought down hard, and everyone sees it. */
+  | { t: 'play'; tile: Tile; arm: ArmIndex; slam?: boolean }
   | { t: 'draw' }
   | { t: 'cede' };
 
@@ -18,7 +19,7 @@ export type GameEvent =
   | { t: 'deal'; hand: number; leader: number }
   | { t: 'redeal'; seat: number }
   | { t: 'cede'; seat: number; to: number }
-  | { t: 'play'; seat: number; tile: Tile; arm: ArmIndex }
+  | { t: 'play'; seat: number; tile: Tile; arm: ArmIndex; slam?: boolean }
   /** `tile` is null for everyone except the player who drew it. */
   | { t: 'draw'; seat: number; tile: Tile | null }
   | { t: 'pass'; seat: number }
@@ -201,6 +202,8 @@ export function applyMove(prev: State, seat: number, move: Move): { state: State
     s.voids[seat] = 0;
   } else {
     playTile(s, seat, move.tile, move.arm, events);
+    const played = events.find((e) => e.t === 'play');
+    if (move.slam && played) played.slam = true;
   }
   return { state: s, events };
 }
