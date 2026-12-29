@@ -2,7 +2,8 @@
  * Plays many online matches and reports what each one costs.
  *   node e2e/load.mjs [matches=50] [url]
  * Without a url it starts a local server and also reports rows written. With one, read the
- * Durable Objects metrics in the Cloudflare dashboard before and after.
+ * Durable Objects metrics in the Cloudflare dashboard before and after. A real server allows six
+ * new tables a minute from one address and refuses players who are faster than people.
  */
 import { config, table } from './client.mjs';
 import { serveWorker } from './browser.mjs';
@@ -23,7 +24,7 @@ const one = async (i) => {
   sent += all.length;
   all[0].send({ t: 'start' });
   await all[0].until((c) => c.view);
-  all.forEach((c) => c.autoplay());
+  all.forEach((c) => c.autoplay(undefined, remote ? 250 : 0));
   await Promise.all(all.map((c) => c.until((x) => x.view?.phase === 'matchOver', 'the end', 100_000)));
   if (server) {
     const s = await fetch(`${BASE}/ws/${all[0].code}`).then((r) => r.json());

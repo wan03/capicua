@@ -41,13 +41,14 @@ export class Client {
     });
   }
   /** Plays every turn as soon as it comes, until the match ends. */
-  autoplay(pick = (legal) => legal.find((m) => m.t === 'play') ?? legal[0]) {
+  autoplay(pick = (legal) => legal.find((m) => m.t === 'play') ?? legal[0], pause = 0) {
+    const send = (m) => (pause ? setTimeout(() => this.closed === null && this.send(m), pause) : this.send(m));
     let answered = -1;
     const w = () => {
       if (this.closed !== null || this.view?.phase === 'matchOver') return true;
       if (this.view && answered !== this.n) {
-        if (this.view.phase === 'handOver') { answered = this.n; this.send({ t: 'next', n: this.n }); }
-        else if (this.view.turn === this.seat) { answered = this.n; this.send({ t: 'move', n: this.n, move: pick(this.view.legal) }); }
+        if (this.view.phase === 'handOver') { answered = this.n; send({ t: 'next', n: this.n }); }
+        else if (this.view.turn === this.seat) { answered = this.n; send({ t: 'move', n: this.n, move: pick(this.view.legal) }); }
       }
       return false;
     };

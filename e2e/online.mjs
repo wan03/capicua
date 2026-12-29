@@ -1,17 +1,22 @@
-/** Four phones at one table: create, join by link and by code, play, drop out, run out of time, and the full-for-today screen. */
+/**
+ * Four phones at one table: create, join by link and by code, play, drop out, run out of time, and the full-for-today screen.
+ *   node e2e/online.mjs [url] [word]     without a url it starts a local server; a word picks the tests that contain it
+ */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { autoplay, launch, matchOver, PHONE, serveWorker, SHOTS, watch } from './browser.mjs';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const server = await serveWorker('STATS:1');
-const SITE = server.url;
+const remote = process.argv[2];
+const server = remote ? null : await serveWorker('STATS:1');
+const SITE = remote ?? server.url;
 const browser = await launch();
 const errors = [];
 const expect = (ok, what) => { if (!ok) throw new Error(what); };
 const shot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/o-${name}.png` });
 
-async function phone(who, path = '/', speed = 2000, options = {}) {
+// A real server refuses players who are faster than people.
+async function phone(who, path = '/', speed = remote ? 8 : 2000, options = {}) {
   const context = await browser.newContext({ ...PHONE, reducedMotion: 'reduce', locale: 'es-DO', ...options });
   const page = await context.newPage();
   if (who) watch(page, errors, who);
@@ -58,8 +63,8 @@ const tests = {
     await Promise.all(all.map((p) => p.waitForSelector('.hand-tile')));
     const hands = (await Promise.all(all.map(hand))).join().split(',').filter(Boolean);
     expect(new Set(hands).size === hands.length, 'two phones show the same tile');
-    await Promise.all(all.map(autoplay));
-    await Promise.all(all.map((p) => matchOver(p, 40_000)));
+    await Promise.all(all.map((p) => autoplay(p, remote ? 200 : 4)));
+    await Promise.all(all.map((p) => matchOver(p, remote ? 100_000 : 40_000)));
     await shot(luis, 'end');
     const totals = await Promise.all(all.map((p) => p.$eval('.summary .mine-side dd', (e) => e.textContent)));
     expect(totals[0] === totals[2] || totals[0] === totals[1] || totals[0] === totals[3], 'partners disagree on the score');
@@ -156,7 +161,7 @@ const tests = {
 };
 
 const failed = [];
-await Promise.all(Object.entries(tests).map(async ([name, run]) => {
+await Promise.all(Object.entries(tests).filter(([name]) => name.includes(process.argv[3] ?? '')).map(async ([name, run]) => {
   try {
     await run();
     console.log(`ok    ${name}`);
@@ -166,6 +171,6 @@ await Promise.all(Object.entries(tests).map(async ([name, run]) => {
   }
 }));
 await browser.close();
-server.stop();
+server?.stop();
 if (errors.length) console.log([...new Set(errors)].join('\n'));
 process.exit(failed.length || errors.length ? 1 : 0);

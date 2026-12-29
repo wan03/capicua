@@ -83,8 +83,8 @@ export function watch(page, errors, who) {
  * Starts tapping inside the page: whatever is legal, as soon as it is legal, until the match is over.
  * `window.taps` counts taps; `window.wide` turns true if the page ever overflows sideways.
  */
-export const autoplay = (page) =>
-  page.evaluate(() => {
+export const autoplay = (page, every = 4) =>
+  page.evaluate((every) => {
     window.taps = 0;
     const tap = (el) => {
       window.taps++;
@@ -97,8 +97,8 @@ export const autoplay = (page) =>
       if (document.querySelector('.picked') && !document.querySelector('.ghost')) return;
       const el = document.querySelector('.summary .main') ?? document.querySelector('.ghost') ?? document.querySelector('.hand-tile.can');
       if (el) tap(el);
-    }, 4);
-  });
+    }, every);
+  }, every);
 
 export const matchOver = (page, timeout) =>
   page.waitForFunction(() => document.querySelectorAll('.summary .actions button').length === 2, null, { timeout, polling: 50 });

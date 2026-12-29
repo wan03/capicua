@@ -67,6 +67,9 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 4.4 Clean clone: install, test, build, run
 
 ### Needs J
-- [ ] Create the empty public repo `wan03/capicua` (the token here cannot create repos), then OK the push
-- [ ] OK the first deploy; then the live load test settles whether 20:1 applies to the free daily cap
+- [x] Create the public repo and push; GitHub's checks pass
+- [x] First deploy; matches, seats, reactions, offline install and the rate limit checked on the live site
+- [ ] Compare the Durable Objects request count in the Cloudflare dashboard with the messages sent, to settle whether 20:1 applies to the free daily cap
+- [ ] Turn on private vulnerability reporting in the repo settings (SECURITY.md relies on it)
+- [ ] Choose the public address, then link it from the README
 - [ ] Play on a real phone; read the Spanish text; full online match with real people
