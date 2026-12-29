@@ -5,6 +5,7 @@ Free dominoes for everyone, with no account and no ads. Play against bots, even 
 **[Español más abajo](#en-español)**
 
 <p>
+<img src="docs/home.png" width="260" alt="The start page, with the name spelled out in seven dominoes">
 <img src="docs/table.png" width="260" alt="A Dominican game in progress on a phone">
 <img src="docs/lobby.png" width="260" alt="Inviting friends to a table with a code and a link">
 </p>
