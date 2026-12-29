@@ -188,7 +188,7 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
     <>
       <Table t={t} title={t.games[table.config.game][0]} scene={scene} names={names} away={table.seats.map((s) => s?.away ?? false)}
         said={said} clock={clock} notice={notice} canContinue={online.status === 'open'}
-        onMove={(m) => online.move(m)} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave}>
+        onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave}>
         <div class="react">
           <button class="small" aria-expanded={reacting} onClick={() => setReacting(!reacting)}>{t.react}</button>
           {reacting && (

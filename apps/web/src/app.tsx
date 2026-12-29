@@ -11,6 +11,8 @@ import { OnlineTable, savedName } from './online.ts';
 import { CreateForm, JoinCode, JoinScreen, OnlineScreen } from './online-screens.tsx';
 import { useScene } from './playback.ts';
 import { isMuted, setMuted } from './sound.ts';
+import { Mosaic, Palms, Title } from './art.tsx';
+import { getTempo, setTempo, type Tempo } from './pace.ts';
 import { Table } from './table.tsx';
 import { Capicua } from './tile.tsx';
 
@@ -89,6 +91,7 @@ export function App(): JSX.Element {
       onCreate={(name, config) => connect(() => new OnlineTable(null, name, config), config.game)} />;
   }
   return <Home t={t} lang={lang} onLang={pickLang} onPick={(game) => go({ at: 'setup', game })}
+    onNow={() => go({ at: 'play', match: LocalGame.start({ game: 'dominicano', players: 4, options: {}, level: 'normal' }) })}
     onContinue={(match) => go({ at: 'play', match })} onJoin={(code) => go({ at: 'join', code })} />;
 }
 
@@ -102,22 +105,23 @@ function LangSwitch({ t, lang, onLang }: { t: Text; lang: Lang; onLang: (l: Lang
   );
 }
 
-function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: GameId) => void; onContinue: (m: LocalGame) => void; onJoin: (code: string) => void }): JSX.Element {
+function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: GameId) => void; onNow: () => void; onContinue: (m: LocalGame) => void; onJoin: (code: string) => void }): JSX.Element {
   const { t } = p;
   const saved = useMemo(() => LocalGame.saved(), []);
   return (
     <main class="home">
-      <LangSwitch {...p} />
       <header class="hero">
-        <h1>Capicúa</h1>
-        <p>{t.tagline}</p>
-        <Capicua />
-        <p class="hero-note">{t.hero}</p>
+        <LangSwitch {...p} />
+        <h1 class="sr">Capicúa</h1>
+        <Title />
+        <div class="hero-side">
+          <p>{t.tagline}</p>
+          {saved && <button class="main continue" onClick={() => p.onContinue(saved)}>{t.continueMatch}<small>{t.games[saved.setup.game][0]}</small></button>}
+          <button class={saved ? '' : 'main'} onClick={p.onNow}>{t.playNow}<small>{t.playNowNote(t.games.dominicano[0])}</small></button>
+          <JoinCode t={t} onJoin={p.onJoin} />
+        </div>
+        <Palms />
       </header>
-      {saved && (
-        <button class="main continue" onClick={() => p.onContinue(saved)}>{t.continueMatch}<small>{t.games[saved.setup.game][0]}</small></button>
-      )}
-      <JoinCode t={t} onJoin={p.onJoin} />
       <h2>{t.pickGame}</h2>
       {GROUPS.map((g) => (
         <section key={g.key} class="group">
@@ -127,13 +131,18 @@ function Home(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; onPick: (g: G
               const [name, place, line] = t.games[id];
               return (
                 <li key={id}><button class="game" data-game={id} onClick={() => p.onPick(id)}>
-                  <b>{name}</b><span class="place">{place}</span><span class="line">{line}</span>
+                  <Mosaic game={id} />
+                  <span class="game-text"><b>{name}</b><span class="place">{place}</span><span class="line">{line}</span></span>
                 </button></li>
               );
             })}
           </ul>
         </section>
       ))}
+      <section class="lesson">
+        <Capicua />
+        <div><h2>{t.heroTitle}</h2><p>{t.hero}</p></div>
+      </section>
       <footer><a href="https://github.com/wan03/capicua">{t.source}</a><span>{t.licence}</span></footer>
     </main>
   );
@@ -200,6 +209,7 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
   return (
     <main class="setup">
       <button class="quiet back" onClick={p.onBack}>{t.back}</button>
+      <Mosaic game={game} across={6} down={1} />
       <h1>{name}</h1>
       <p class="place">{place}</p>
       {counts.length > 1 && <Choice label={t.players} value={players} options={counts.map((n) => [n, String(n)] as const)}
@@ -221,6 +231,7 @@ export function Menu(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; rules:
   const { t } = p;
   const ref = useRef<HTMLDialogElement>(null);
   const [muted, setM] = useState(isMuted);
+  const [tempo, setT] = useState(getTempo);
   useEffect(() => { ref.current!.showModal(); }, []);
   return (
     <dialog class="sheet menu" ref={ref} onClose={p.onClose} aria-label={t.menu}
@@ -228,6 +239,7 @@ export function Menu(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; rules:
       <div class="sheet-body">
         {p.children}
         <Choice label={t.sound} value={muted ? 0 : 1} options={[[1, t.on], [0, t.off]]} onPick={(v) => { setMuted(!v); setM(!v); }} />
+        <Choice<Tempo> label={t.tempo} value={tempo} options={(['calm', 'normal', 'fast'] as const).map((x) => [x, t.tempos[x]] as const)} onPick={(x) => { setTempo(x); setT(x); }} />
         <LangSwitch {...p} />
         <h2>{t.rulesOf}</h2>
         <RulesList rules={p.rules} lang={p.lang} />
@@ -251,7 +263,7 @@ function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: Lo
   return (
     <>
       <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue
-        onMove={(m) => match.move(m)} onNext={() => match.nextHand()} onAgain={p.onAgain}
+        onMove={(m) => match.move(m)} onSkipDeal={() => match.playback.skipDeal()} onNext={() => match.nextHand()} onAgain={p.onAgain}
         onMenu={() => setMenu(true)} onLeave={p.onLeave} />
       {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)} />}
     </>

@@ -76,6 +76,43 @@ const checks = {
     await page.reload();
     expect((await page.textContent('h2')) === 'Pick a game', 'the language choice was not kept');
   },
+  async 'everyone sits in their place, and the table remembers who played what'() {
+    const { page } = await open('seats');
+    await start(page, 'internacional');
+    await page.waitForSelector('.hand-tile.can');
+    const tone = (at) => page.$eval(`.seat.at-${at}`, (e) => e.dataset.tone);
+    expect((await tone('top')) === 'us' && (await tone('left')) === 'them' && (await tone('right')) === 'them', 'partners and rivals are not told apart');
+    expect((await page.textContent('.seat.at-top')).includes('your partner'), 'the partner is not named');
+    await playOne(page);
+    await page.waitForSelector('.is-turn .status, .summary');
+    const onTable = (await page.$$('.placed')).length;
+    let told = 0;
+    for (const who of ['.at-left .who', '.at-top .who', '.at-right .who', '.mine .who']) {
+      await page.click(who);
+      told += (await page.$$('.played .mini .tile')).length;
+      expect((await page.$$('.theirs')).length === (await page.$$('.played .mini .tile')).length, 'the lit tiles are not the ones listed');
+    }
+    expect(told === onTable, `${told} tiles have an owner, ${onTable} are on the table`);
+  },
+  async 'drag a tile to the table'() {
+    const { page } = await open('drag', { hasTouch: false, isMobile: false });
+    await start(page, 'internacional');
+    const tile = await page.waitForSelector('.hand-tile.can');
+    const [id, before] = [await tile.getAttribute('data-tile'), (await page.$$('.hand-tile')).length];
+    const a = await tile.boundingBox();
+    const felt = await (await page.$('.felt')).boundingBox();
+    const drag = async (x, y) => {
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 40, a.y - 60, { steps: 4 });
+      await page.mouse.move(x, y, { steps: 4 });
+      await page.mouse.up();
+    };
+    await drag(a.x + 60, a.y + 20);
+    expect((await page.$$('.hand-tile')).length === before, 'a tile dropped back in the hand was played');
+    await drag(felt.x + felt.width / 2, felt.y + felt.height / 2);
+    await page.waitForSelector(`[data-placed="${id}"]`, { timeout: 5000 });
+  },
   async 'back button'() {
     const { page } = await open('back');
     await start(page, 'draw');

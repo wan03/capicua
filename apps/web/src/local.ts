@@ -25,6 +25,7 @@ export class LocalGame {
     const { state, events } = createMatch(buildRules(setup.game, setup.players, setup.options), cryptoRand);
     const g = new LocalGame(setup, state, []);
     g.playback.scene.redealt = events.some((e) => e.t === 'redeal');
+    g.playback.deal();
     g.runBots([]);
     return g;
   }
@@ -43,7 +44,7 @@ export class LocalGame {
   move(m: Move): void {
     // A quick second tap can arrive before the screen has caught up with the first.
     const shown = this.playback.scene.view;
-    if (shown.turn !== ME || shown.handNumber !== this.state.hand || !isLegal(this.state, ME, m)) return;
+    if (this.playback.scene.dealing || shown.turn !== ME || shown.handNumber !== this.state.hand || !isLegal(this.state, ME, m)) return;
     this.runBots([this.apply(ME, m)]);
   }
   nextHand(): void {

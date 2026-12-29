@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { GameEvent, View } from '@capicua/engine';
+import { isDouble, type GameEvent, type Tile, type View } from '@capicua/engine';
+import { PACE, paced, still } from './pace.ts';
 import { sound } from './sound.ts';
 
 /** One move and everything that followed from it, with the table as this player then sees it. */
@@ -17,10 +18,17 @@ export interface Scene {
   shutout: boolean;
   /** What a screen reader should hear. */
   spoken: GameEvent[];
+  /** What each player did last, which stays beside them until they act again. */
+  last: Record<number, Last>;
+  /** The tile on its way to the table. */
+  flight: { seat: number; tile: Tile } | null;
+  /** True while the tiles are washed and handed out. */
+  dealing: boolean;
+  /** How the hand just ended, to announce it over the table. */
+  finale: { how: 'capicua' | 'blocked' | 'out'; seat: number | null } | null;
 }
+export type Last = { t: 'play'; tile: Tile } | { t: 'pass' };
 export type Note = { t: 'pass' } | { t: 'drew'; n: number } | { t: 'ceded' } | { t: 'score'; points: number };
-
-const PACE = { move: 850, pass: 550, end: 1300 };
 
 /** Shows moves one at a time, at a pace people can follow. The game itself never waits for this. */
 export class Playback {
@@ -28,12 +36,30 @@ export class Playback {
   private queue: Step[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
-  private speed: number;
+  private due: (() => void) | null = null;
 
   constructor(view: View, log: Scene['log'] = []) {
-    this.scene = { view, notes: {}, log, settled: true, redealt: false, shutout: false, spoken: [] };
-    // Automated tests ask for a faster table.
-    this.speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
+    this.scene = {
+      view, notes: {}, log, settled: true, redealt: false, shutout: false, spoken: [],
+      last: lastPlays(view), flight: null, dealing: false, finale: null,
+    };
+  }
+
+  /** Washes and hands out the tiles before anything else is shown. */
+  deal(): void {
+    this.set({ dealing: true, last: {}, finale: null, flight: null });
+    sound('wash');
+    this.wait(still() ? 0 : PACE.deal, () => {
+      this.set({ dealing: false });
+      this.next();
+    });
+  }
+  /** Someone in a hurry tapped the table during the deal. */
+  skipDeal(): void {
+    if (!this.scene.dealing || !this.timer) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.due?.();
   }
 
   /** False while a newer position is still on its way to the screen. */
@@ -53,7 +79,10 @@ export class Playback {
   /** Jumps straight to a position, for example after reconnecting. */
   reset(view: View, log: Scene['log']): void {
     this.stop();
-    this.scene = { ...this.scene, view, log, notes: {}, settled: true, redealt: false, spoken: [] };
+    this.scene = {
+      ...this.scene, view, log, notes: {}, settled: true, redealt: false, spoken: [],
+      last: lastPlays(view), flight: null, dealing: false, finale: null,
+    };
     this.emit();
   }
   push(steps: Step[]): void {
@@ -71,10 +100,11 @@ export class Playback {
   private wait(ms: number, then: () => void): void {
     // Catch up quickly when far behind, as after a phone wakes from sleep.
     const rush = this.queue.length > 6 ? 0.1 : 1;
+    this.due = then;
     this.timer = setTimeout(() => {
       this.timer = null;
       then();
-    }, (ms * rush) / this.speed);
+    }, paced(ms * rush));
   }
 
   private next(): void {
@@ -86,7 +116,6 @@ export class Playback {
     const notes: Record<number, Note> = {};
     for (const e of events) {
       if (e.t === 'cede') notes[e.seat] = { t: 'ceded' };
-      if (e.t === 'play') sound('play');
     }
     const mover = events.find((e) => e.t === 'play');
     const inPlay = scores.filter((e) => e.paid && e.kind !== 'hand' && e.kind !== 'penalty');
@@ -97,8 +126,22 @@ export class Playback {
       sound('score');
     }
     const end = events.find((e) => e.t === 'matchEnd');
+    const over = events.find((e) => e.t === 'handEnd');
+    const last: Scene['last'] = dealt ? {} : { ...this.scene.last };
+    if (mover) {
+      last[mover.seat] = { t: 'play', tile: mover.tile };
+      // The knock lands with the tile, not when it leaves the hand.
+      const fly = still() ? 0 : mover.seat === view.seat ? PACE.flyMine : PACE.fly;
+      const loud = over !== undefined || isDouble(mover.tile);
+      setTimeout(() => sound(loud ? 'slam' : 'play'), paced(fly * 0.8));
+    }
     this.set({
-      view, notes, settled: false, spoken: events,
+      view, notes, last,
+      flight: mover ? { seat: mover.seat, tile: mover.tile } : null,
+      finale: over ? {
+        how: over.result.how === 'blocked' ? 'blocked' : scores.some((e) => e.kind === 'capicua') ? 'capicua' : 'out',
+        seat: over.result.seat,
+      } : null, settled: false, spoken: events,
       log: dealt ? scores : [...this.scene.log, ...scores],
       redealt: dealt ? events.some((e) => e.t === 'redeal') : this.scene.redealt && !mover,
       shutout: end?.t === 'matchEnd' ? end.shutout : false,
@@ -117,7 +160,8 @@ export class Playback {
     const showNext = (): void => {
       const a = asides.shift();
       if (a) {
-        this.set({ notes: { ...this.scene.notes, [a.seat]: a.note } });
+        const passed = a.note.t === 'pass' ? { last: { ...this.scene.last, [a.seat]: { t: 'pass' } as const } } : {};
+        this.set({ notes: { ...this.scene.notes, [a.seat]: a.note }, ...passed });
         if (a.note.t === 'pass') sound('pass');
         this.wait(PACE.pass, showNext);
       } else if (this.queue.length) {
@@ -131,9 +175,16 @@ export class Playback {
         this.next();
       }
     };
-    if (asides.length) this.wait(PACE.pass, showNext);
+    if (dealt) this.deal();
+    else if (asides.length) this.wait(PACE.pass, showNext);
     else showNext();
   }
+}
+
+/** Coming back to a table in the middle of a hand: the last tile each player put down. */
+function lastPlays(view: View): Scene['last'] {
+  const round = view.played.map((tiles, seat) => [seat, tiles.at(-1)] as const).filter(([, tile]) => tile !== undefined);
+  return Object.fromEntries(round.map(([seat, tile]) => [seat, { t: 'play', tile: tile! } as const]));
 }
 
 export function useScene(p: Playback): Scene {

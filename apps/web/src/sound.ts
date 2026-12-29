@@ -32,12 +32,14 @@ function thud(at: number, pitch: number, length: number, gain: number, noise: nu
   src.start(t);
 }
 
-export function sound(name: 'play' | 'pass' | 'score' | 'win'): void {
+export function sound(name: 'play' | 'slam' | 'pass' | 'score' | 'win' | 'wash'): void {
   if (muted) return;
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
     if (name === 'play') thud(0, 420, 0.09, 0.35, 0.3);
+    if (name === 'slam') { thud(0, 420, 0.1, 0.45, 0.5); thud(0.01, 95, 0.22, 0.7, 0); }
+    if (name === 'wash') for (let i = 0; i < 16; i++) thud(i * 0.075 + Math.random() * 0.04, 500 + Math.random() * 500, 0.04, 0.05, 0.12);
     if (name === 'pass') for (const at of [0, 0.13]) thud(at, 150, 0.12, 0.5, 0.08);
     if (name === 'score') for (const [i, p] of [660, 880].entries()) thud(i * 0.09, p, 0.16, 0.2, 0);
     if (name === 'win') for (const [i, p] of [523, 659, 784, 1046].entries()) thud(i * 0.12, p, 0.3, 0.2, 0);

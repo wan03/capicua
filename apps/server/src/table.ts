@@ -323,8 +323,9 @@ export class Table extends DurableObject<Env> {
       const here = this.socketAt(s.turn) !== undefined;
       const seconds = player.idle ? IDLE_SECONDS : here ? d.config.turnSeconds : Math.min(AWAY_SECONDS, d.config.turnSeconds);
       // Leave time for the moves to be shown before the clock counts.
-      const asides = steps.reduce((k, x) => k + x.events.filter((e) => e.t === 'pass').length, 0);
-      d.deadline = Date.now() + seconds * 1000 + steps.length * 900 + asides * 600;
+      const events = steps.flatMap((x) => x.events);
+      const count = (t: GameEvent['t']): number => events.filter((e) => e.t === t).length;
+      d.deadline = Date.now() + seconds * 1000 + count('play') * 1600 + count('pass') * 1100 + count('deal') * 2400;
     } else {
       d.deadline = null;
     }

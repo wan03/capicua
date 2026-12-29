@@ -60,6 +60,8 @@ export interface State {
   before: number[];
   /** Numbers each seat has shown they do not hold, as a bit mask. Public knowledge. */
   voids: number[];
+  /** Tiles each seat has placed this hand, oldest first. Public knowledge. */
+  played: Tile[][];
   canCede: boolean;
   /** The tile the rules require as the opening tile of this hand. */
   forced: Tile | null;
@@ -82,7 +84,7 @@ export function createMatch(rules: Rules, rand: Rand): { state: State; events: G
   const state: State = {
     rules, phase: 'handOver', hand: 0, board: emptyBoard(), hands: [], boneyard: [],
     turn: 0, leader: 0, lastPlayer: null, passes: 0, scores: zeros(), handsWon: zeros(), before: zeros(),
-    voids: Array<number>(rules.players).fill(0), canCede: false, forced: null, stake: 1, passPaid: false, result: null, winner: null,
+    voids: Array<number>(rules.players).fill(0), played: Array.from({ length: rules.players }, () => []), canCede: false, forced: null, stake: 1, passPaid: false, result: null, winner: null,
   };
   return startHand(state, rand);
 }
@@ -113,6 +115,7 @@ export function startHand(prev: State, rand: Rand): { state: State; events: Game
   s.passes = 0;
   s.before = [...s.scores];
   s.voids = Array<number>(r.players).fill(0);
+  s.played = Array.from({ length: r.players }, () => []);
   s.canCede = r.cedeLead && r.teams && rule !== 'highestDouble';
   s.forced = rule === 'highestDouble' ? forcedLead(s.hands).tile : null;
   s.result = null;
@@ -216,6 +219,7 @@ function playTile(s: State, seat: number, t: Tile, arm: ArmIndex, events: GameEv
   const finish = describeFinish(s, t);
 
   s.hands[seat] = s.hands[seat]!.filter((x) => x !== t);
+  s.played[seat]!.push(t);
   events.push({ t: 'play', seat, tile: t, arm });
   if (r.players === 4 && placed > 0) {
     if (s.passes === 3 && s.lastPlayer === seat) award(s, events, side, r.paseCorrido, 'paseCorrido');
@@ -439,6 +443,8 @@ export function cloneState(s: State): State {
     handsWon: [...s.handsWon],
     before: [...s.before],
     voids: [...s.voids],
+    // Matches saved before this was recorded do not have it.
+    played: s.hands.map((_, i) => [...(s.played?.[i] ?? [])]),
   };
 }
 
@@ -459,6 +465,7 @@ export interface View {
   scores: number[];
   handsWon: number[];
   voids: number[];
+  played: Tile[][];
   stake: number;
   legal: Move[];
   /** Holds every hand, face up, once the hand is over. */
@@ -472,6 +479,7 @@ export function viewFor(s: State, seat: number): View {
     mine: [...(s.hands[seat] ?? [])], counts: s.hands.map((h) => h.length), boneyard: s.boneyard.length,
     turn: s.turn, leader: s.leader, lastPlayer: s.lastPlayer, passes: s.passes,
     scores: [...s.scores], handsWon: [...s.handsWon], voids: [...s.voids], stake: s.stake,
+    played: s.hands.map((_, i) => [...(s.played?.[i] ?? [])]),
     legal: legalMoves(s, seat), result: s.result, winner: s.winner,
   };
 }

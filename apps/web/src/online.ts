@@ -59,7 +59,7 @@ export class OnlineTable {
 
   move(move: Move): void {
     // One answer per turn, and only to the position on screen.
-    if (this.answered === this.n || !this.playback?.current) return;
+    if (this.answered === this.n || !this.playback?.current || this.playback.scene.dealing) return;
     this.answered = this.n;
     this.send({ t: 'move', n: this.n, move });
     // Finds out within seconds if the connection died without saying so.
@@ -210,6 +210,7 @@ export class OnlineTable {
             const scores = first.events.filter((e): e is Scored => e.t === 'score');
             this.playback = new Playback(first.view, scores);
             this.playback.scene.redealt = first.events.some((e) => e.t === 'redeal');
+            if (first.events.some((e) => e.t === 'deal')) this.playback.deal();
             m.steps.shift();
           }
           this.playback.push(m.steps);

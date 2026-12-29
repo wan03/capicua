@@ -66,10 +66,18 @@ An item is ticked only after its check has actually been run and passed.
 - [x] 4.3 Security and code review of the whole tree; findings fixed
 - [x] 4.4 Clean clone: install, test, build, run
 
+### The table people deserve
+J: free and open source does not have to look basic. Beautiful, playful, and clear about who is who and who played what.
+- [x] People sit around the table: partner across, rivals at the sides, one colour per team
+- [x] Tiles fly from whoever played them, at a pace people can follow (calm, normal, fast)
+- [x] Each player's last play stays beside them; tapping a player shows all their tiles and what they passed on
+- [x] Washing and dealing, slams, knocks on a pass, a stamp when the hand ends; drag a tile or tap it
+- [x] New home page, and a cement floor pattern for each game
+
 ### Needs J
 - [x] Create the public repo and push; GitHub's checks pass
 - [x] First deploy; matches, seats, reactions, offline install and the rate limit checked on the live site
 - [ ] Compare the Durable Objects request count in the Cloudflare dashboard with the messages sent, to settle whether 20:1 applies to the free daily cap
 - [ ] Turn on private vulnerability reporting in the repo settings (SECURITY.md relies on it)
-- [ ] Choose the public address, then link it from the README
+- [ ] Move to the Cloudflare account "OpenSource" (J, Dec 29: one account and quota for all open source experiments), then link the address from the README
 - [ ] Play on a real phone; read the Spanish text; full online match with real people

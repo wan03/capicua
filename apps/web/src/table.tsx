@@ -5,7 +5,9 @@ import {
   type ArmIndex, type Move, type Tile, type View,
 } from '@capicua/engine';
 import { bounds, fitBoard, layoutBoard, type Fit, type Spot } from './layout.ts';
-import type { Note, Scene } from './playback.ts';
+import { Confetti, Medallion, Palms } from './art.tsx';
+import { PACE, paced, still } from './pace.ts';
+import type { Last, Note, Scene } from './playback.ts';
 import { TileArt, TileSvg } from './tile.tsx';
 import type { Text } from './i18n.ts';
 
@@ -23,6 +25,7 @@ export interface TableProps {
   notice?: string | null;
   canContinue: boolean;
   onMove: (m: Move) => void;
+  onSkipDeal: () => void;
   onNext: () => void;
   onAgain: () => void;
   onMenu: () => void;
@@ -34,67 +37,133 @@ export function Table(p: TableProps): JSX.Element {
   const { t, scene, names } = p;
   const { view: v } = scene;
   const [picked, setPicked] = useState<Tile | null>(null);
-  const myTurn = v.phase === 'play' && v.turn === v.seat;
+  const [asked, setAsked] = useState<number | null>(null);
+  /** Where on the screen the player's own tile was when it left their hand. */
+  const from = useRef<DOMRect | null>(null);
+  const myTurn = v.phase === 'play' && v.turn === v.seat && !scene.dealing;
   const plays = v.legal.filter((m) => m.t === 'play');
   const armsOf = (tile: Tile) => plays.filter((m) => m.tile === tile).map((m) => m.arm);
   const arms = picked === null || !myTurn ? [] : armsOf(picked);
 
   useEffect(() => setPicked(null), [v]);
+  useEffect(() => setAsked(null), [v.handNumber, v.phase]);
+  const put = (tile: Tile, arm: ArmIndex): void => {
+    from.current = document.querySelector(`[data-tile="${tile}"] .tile`)?.getBoundingClientRect() ?? null;
+    p.onMove({ t: 'play', tile, arm });
+  };
   const tap = (tile: Tile): void => {
     const options = armsOf(tile);
-    if (options.length === 1) p.onMove({ t: 'play', tile, arm: options[0]! });
+    if (options.length === 1) put(tile, options[0]!);
     else if (options.length > 1) setPicked(picked === tile ? null : tile);
   };
-  const others = Array.from({ length: v.rules.players - 1 }, (_, i) => (v.seat + 1 + i) % v.rules.players);
-  // Seats run in playing order; when play goes right, the next player sits on the right.
-  if (v.rules.direction === 'ccw') others.reverse();
+  /** A tile let go over the table lands on the nearest end where it fits. */
+  const drop = (tile: Tile, x: number, y: number): void => {
+    const felt = document.querySelector('.felt')!.getBoundingClientRect();
+    if (y > felt.bottom) return setPicked(null);
+    const options = armsOf(tile);
+    const near = options.map((arm) => {
+      const r = document.querySelector(`.ghost[data-arm="${arm}"]`)?.getBoundingClientRect();
+      return { arm, far: r ? Math.hypot(r.x + r.width / 2 - x, r.y + r.height / 2 - y) : 0 };
+    }).sort((a, b) => a.far - b.far);
+    if (near[0]) put(tile, near[0].arm);
+  };
 
   let status = '';
   if (v.phase === 'play') {
-    if (!myTurn) status = t.turnOf(names[v.turn]!);
+    if (scene.dealing) status = t.dealing;
+    else if (!myTurn) status = t.turnOf(names[v.turn]!);
     else if (arms.length) status = t.chooseEnd;
     else if (v.board.root === null && plays.length === 1 && v.mine.length > 1) status = t.mustPlay;
     else status = t.yourTurn;
   }
+  const people = peopleAt(v, names);
+  const me = people.find((x) => x.seat === v.seat)!;
 
   return (
     <main class="table-screen">
       <header class="bar">
         <button class="icon" onClick={p.onMenu} aria-label={t.menu}><MenuIcon /></button>
-        <Scores t={t} v={v} names={names} title={p.title} main />
+        <Scores t={t} v={v} people={people} title={p.title} main />
       </header>
 
-      <ul class="others" data-n={others.length}>
-        {others.map((s) => (
-          <Seat key={s} t={t} name={names[s]!} count={v.counts[s]!} turn={v.phase === 'play' && v.turn === s}
-            mate={v.rules.teams && s % 2 === v.seat % 2} away={p.away?.[s] ?? false} note={scene.notes[s]} said={p.said?.[s]}
-            clock={v.turn === s ? p.clock : null} />
-        ))}
-      </ul>
-
-      <Felt t={t} v={v} picked={picked} arms={arms} onArm={(arm) => p.onMove({ t: 'play', tile: picked!, arm })}>
-        {scene.redealt && v.board.root === null && <p class="felt-note">{t.redeal}</p>}
+      <Felt t={t} scene={scene} people={people} picked={picked} arms={arms} from={from} asked={asked}
+        onArm={(arm) => put(picked!, arm)} onSkip={p.onSkipDeal}>
+        <ul class="others" data-n={people.length - 1}>
+          {people.filter((x) => x !== me).map((x) => (
+            <Seat key={x.seat} t={t} who={x} v={v} turn={v.phase === 'play' && v.turn === x.seat && !scene.dealing} dealing={scene.dealing}
+              away={p.away?.[x.seat] ?? false} note={scene.notes[x.seat]} last={scene.last[x.seat]} said={p.said?.[x.seat]}
+              clock={v.turn === x.seat ? p.clock : null} asked={asked === x.seat} onAsk={() => setAsked(asked === x.seat ? null : x.seat)} />
+          ))}
+        </ul>
+        {scene.redealt && v.board.root === null && !scene.dealing && <p class="felt-note">{t.redeal}</p>}
         {p.notice && <p class="felt-note" role="status">{p.notice}</p>}
+        {scene.finale && <Finale t={t} scene={scene} people={people} />}
         <div class="felt-facts">
           {v.rules.draw !== 'none' && <span>{t.boneyard(v.boneyard)}</span>}
           {v.rules.inPlay !== 'none' && v.board.root !== null && <span>{t.openEnds(endTotal(v.board, v.rules.layout))}</span>}
         </div>
       </Felt>
 
-      <section class={`mine ${myTurn ? 'is-turn' : ''}`} aria-label={t.you}>
+      <section class={`mine ${myTurn ? 'is-turn' : ''}`} aria-label={t.you} data-tone={me.tone}>
         <div class="mine-top">
-          <p class="status">{status}{myTurn && p.clock != null && <b class={p.clock <= 5 ? 'low' : ''}> {p.clock}</b>}</p>
+          <button class={`who ${myTurn ? 'is-turn' : ''}`} aria-pressed={asked === v.seat} aria-label={t.whatPlayed(names[v.seat]!)}
+            onClick={() => setAsked(asked === v.seat ? null : v.seat)}>{me.mark}</button>
+          {asked !== null && v.phase === 'play' && <Played t={t} v={v} who={people.find((x) => x.seat === asked)!} onClose={() => setAsked(null)} />}
+          <p class={`status ${asked !== null ? 'sr' : ''}`}>{status}{myTurn && p.clock != null && <b class={p.clock <= 5 ? 'low' : ''}> {p.clock}</b>}</p>
           <Bubble t={t} note={scene.notes[v.seat]} said={p.said?.[v.seat]} />
           {myTurn && v.legal.some((m) => m.t === 'draw') && <button class="small" onClick={() => p.onMove({ t: 'draw' })}>{t.draw}</button>}
           {myTurn && v.legal.some((m) => m.t === 'cede') && <button class="small" onClick={() => p.onMove({ t: 'cede' })}>{t.cede}</button>}
           {p.children}
         </div>
-        <Hand t={t} tiles={v.mine} active={myTurn} playable={plays.map((m) => m.tile)} picked={picked} onTap={tap} />
+        <Hand key={v.handNumber} t={t} tiles={v.mine} active={myTurn} dealing={scene.dealing} playable={plays.map((m) => m.tile)} picked={picked}
+          onTap={tap} onLift={setPicked} onDrop={drop} />
       </section>
 
       <Announcer t={t} scene={scene} names={names} />
-      {v.phase !== 'play' && scene.settled && v.result && <Summary {...p} />}
+      {v.phase !== 'play' && scene.settled && v.result && <Summary {...p} people={people} />}
     </main>
+  );
+}
+
+type Place = 'bottom' | 'left' | 'top' | 'right';
+interface Person { seat: number; name: string; mark: string; place: Place; tone: 'us' | 'them' | 'third' | 'fourth'; mate: boolean }
+
+/** Who sits where around the table, from this player's side, and in which colour. */
+function peopleAt(v: View, names: string[]): Person[] {
+  const { players: n, teams, direction } = v.rules;
+  const turns = direction === 'ccw' ? ['bottom', 'right', 'top', 'left'] as const : ['bottom', 'left', 'top', 'right'] as const;
+  const places: readonly Place[] = n === 2 ? ['bottom', 'top'] : n === 3 ? [turns[0], turns[1], turns[3]] : turns;
+  const tones = teams ? ['us', 'them', 'us', 'them'] as const : ['us', 'them', 'third', 'fourth'] as const;
+  const letters = (name: string, k: number) => [...name].slice(0, k).join('');
+  return Array.from({ length: n }, (_, i) => {
+    const seat = (v.seat + i) % n;
+    const name = names[seat]!;
+    const first = letters(name, 1).toUpperCase();
+    const shared = names.some((x, s) => s !== seat && letters(x, 1).toUpperCase() === first);
+    return { seat, name, mark: shared ? first + letters(name, 2).slice(first.length) : first, place: places[i]!, tone: tones[i]!, mate: teams && i === 2 };
+  });
+}
+
+/** Everything one player has put down this hand, and the numbers they have shown they do not have. */
+function Played({ t, v, who, onClose }: { t: Text; v: View; who: Person; onClose: () => void }): JSX.Element {
+  const tiles = v.played[who.seat] ?? [];
+  const lacks = Array.from({ length: 10 }, (_, n) => n).filter((n) => v.voids[who.seat]! & (1 << n));
+  return (
+    <div class="played" data-tone={who.tone} role="status">
+      <p>{who.seat === v.seat ? t.youPlayed : t.played(who.name)}{lacks.length > 0 && <small>{t.lacks(lacks.join(', '))}</small>}</p>
+      {tiles.length ? <span class="mini">{tiles.map((x) => <TileSvg key={x} a={lo(x)} b={hi(x)} />)}</span> : <span>{t.nothingYet}</span>}
+      <button class="icon" onClick={onClose} aria-label={t.close}>×</button>
+    </div>
+  );
+}
+
+function Finale({ t, scene, people }: { t: Text; scene: Scene; people: Person[] }): JSX.Element {
+  const { how, seat } = scene.finale!;
+  const who = people.find((x) => x.seat === seat);
+  return (
+    <div class="finale" data-tone={who?.tone} data-how={how}>
+      <p>{t.finale[how]}{who && <small>{who.name}</small>}</p>
+    </div>
   );
 }
 
@@ -107,17 +176,24 @@ function sideName(t: Text, v: View, names: string[], side: number): string {
   return side === v.seat ? t.you : names[side]!;
 }
 
-function Scores({ t, v, names, title, main }: { t: Text; v: View; names: string[]; title: string; main?: boolean }): JSX.Element {
+function Scores({ t, v, people, title, main }: { t: Text; v: View; people: Person[]; title: string; main?: boolean }): JSX.Element {
   const mine = sideOf(v.rules, v.seat);
   const sides = v.scores.map((_, i) => i).sort((a, b) => Number(b === mine) - Number(a === mine));
   const Title = main ? 'h1' : 'p';
+  const names = [...people].sort((a, b) => a.seat - b.seat).map((x) => x.name);
   return (
     <div class="scores">
       <Title class="scores-title">{title} <span>{t.target(v.rules.target)}</span></Title>
       <dl>
-        {sides.map((s) => (
-          <div key={s} class={s === mine ? 'mine-side' : ''}><dt>{sideName(t, v, names, s)}</dt><dd>{v.scores[s]}</dd></div>
-        ))}
+        {sides.map((s) => {
+          const team = people.filter((x) => sideOf(v.rules, x.seat) === s);
+          return (
+            <div key={s} class={s === mine ? 'mine-side' : ''} data-tone={team[0]!.tone}>
+              <dt>{sideName(t, v, names, s)}</dt>
+              <dd key={v.scores[s]}>{v.scores[s]}</dd>
+            </div>
+          );
+        })}
       </dl>
     </div>
   );
@@ -130,33 +206,87 @@ function Bubble({ t, note, said }: { t: Text; note?: Note; said?: string }): JSX
   return <span class={`bubble ${note.t}`}>{text}</span>;
 }
 
-function Seat(p: { t: Text; name: string; count: number; turn: boolean; mate: boolean; away: boolean; note?: Note; said?: string; clock?: number | null }): JSX.Element {
+function Seat(p: {
+  t: Text; who: Person; v: View; turn: boolean; dealing: boolean; away: boolean; note?: Note; last?: Last; said?: string;
+  clock?: number | null; asked: boolean; onAsk: () => void;
+}): JSX.Element {
+  const { t, who } = p;
+  const count = p.v.counts[who.seat]!;
+  const relation = !p.v.rules.teams ? null : who.mate ? t.partner : t.rival;
   return (
-    <li class={`seat ${p.turn ? 'is-turn' : ''} ${p.mate ? 'mate' : ''}`}>
-      <span class="seat-name">{p.name}{p.away && <em> {p.t.away}</em>}{p.turn && p.clock != null && <b class={p.clock <= 5 ? 'low' : ''}> {p.clock}</b>}</span>
-      <span class="backs" role="img" aria-label={p.t.tilesLeft(p.count)}>
-        {p.count > 10 ? <><i /><span class="count">{p.count}</span></> : Array.from({ length: p.count }, (_, i) => <i key={i} />)}
+    <li class={`seat at-${who.place} ${p.turn ? 'is-turn' : ''} ${who.mate ? 'mate' : ''} ${p.note?.t === 'pass' ? 'knocks' : ''}`} data-tone={who.tone}>
+      <button class={`who ${p.turn ? 'is-turn' : ''}`} aria-pressed={p.asked} aria-label={t.whatPlayed(who.name)} onClick={p.onAsk}>{who.mark}</button>
+      <span class="seat-name">
+        {who.name}{relation && <small> {relation}</small>}{p.away && <em> {t.away}</em>}
       </span>
-      <Bubble t={p.t} note={p.note} said={p.said} />
+      {p.turn && p.clock != null && <b class={`seat-clock ${p.clock <= 5 ? 'low' : ''}`}>{p.clock}</b>}
+      <span class="backs" role="img" aria-label={t.tilesLeft(count)}>
+        {!p.dealing && (count > 10 ? <><i /><span class="count">{count}</span></> : Array.from({ length: count }, (_, i) => <i key={i} />))}
+      </span>
+      {p.last && !p.dealing && (
+        <span class="last" key={p.last.t === 'play' ? p.last.tile : 'pass'}>
+          {p.last.t === 'play' ? <TileSvg a={lo(p.last.tile)} b={hi(p.last.tile)} /> : <em>{t.pass}</em>}
+        </span>
+      )}
+      <Bubble t={t} note={p.note} said={p.said} />
     </li>
   );
 }
 
-function Hand(p: { t: Text; tiles: Tile[]; active: boolean; playable: Tile[]; picked: Tile | null; onTap: (x: Tile) => void }): JSX.Element {
+function Hand(p: {
+  t: Text; tiles: Tile[]; active: boolean; dealing: boolean; playable: Tile[]; picked: Tile | null;
+  onTap: (x: Tile) => void; onLift: (x: Tile | null) => void; onDrop: (x: Tile, px: number, py: number) => void;
+}): JSX.Element {
   // Keep tiles where the player last saw them; new ones join at the end.
   const order = useRef<Tile[]>([]);
   const kept = order.current.filter((x) => p.tiles.includes(x));
   const fresh = p.tiles.filter((x) => !kept.includes(x));
   order.current = kept.length ? [...kept, ...fresh] : [...fresh].sort((a, b) => a - b);
+  const drag = useRef<{ tile: Tile; x: number; y: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+
+  const down = (e: PointerEvent, tile: Tile): void => {
+    dragged.current = false;
+    if (e.button === 0) drag.current = { tile, x: e.clientX, y: e.clientY, moved: false };
+  };
+  const move = (e: PointerEvent): void => {
+    const d = drag.current;
+    if (!d) return;
+    const el = e.currentTarget as HTMLElement;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved) {
+      if (Math.hypot(dx, dy) < 9) return;
+      d.moved = true;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('lifted');
+      p.onLift(d.tile);
+    }
+    el.style.transform = `translate(${dx}px, ${dy - 14}px) rotate(${Math.max(-9, Math.min(9, dx / 14))}deg) scale(1.08)`;
+  };
+  const up = (e: PointerEvent, cancelled = false): void => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.moved) return;
+    const el = e.currentTarget as HTMLElement;
+    // The browser may send a click after a drag; it must not play the tile a second time.
+    dragged.current = true;
+    if (cancelled) p.onLift(null);
+    else p.onDrop(d.tile, e.clientX, e.clientY);
+    el.classList.remove('lifted');
+    el.style.transform = '';
+  };
+
   return (
-    <div class="hand" data-many={p.tiles.length > 7 ? (p.tiles.length > 12 ? 'most' : 'more') : undefined}>
-      {order.current.map((x) => {
+    <div class="hand" data-dealing={p.dealing} data-many={p.tiles.length > 7 ? (p.tiles.length > 12 ? 'most' : 'more') : undefined}>
+      {order.current.map((x, i) => {
         const name = p.t.tileName(lo(x), hi(x));
         const can = p.active && p.playable.includes(x);
         return (
           <button key={x} class={`hand-tile ${can ? 'can' : ''} ${p.picked === x ? 'picked' : ''} ${p.active && !can ? 'cannot' : ''}`}
-            aria-disabled={!can} aria-pressed={p.picked === x} aria-label={can || !p.active ? p.t.playTile(name) : p.t.cannotPlay(name)}
-            data-tile={x} onClick={() => can && p.onTap(x)}>
+            style={{ '--i': i }} aria-disabled={!can} aria-pressed={p.picked === x} aria-label={can || !p.active ? p.t.playTile(name) : p.t.cannotPlay(name)}
+            data-tile={x} onClick={() => { if (can && !dragged.current) p.onTap(x); dragged.current = false; }}
+            onPointerDown={(e) => can && down(e, x)} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => up(e, true)}>
             <TileSvg a={lo(x)} b={hi(x)} />
           </button>
         );
@@ -165,10 +295,21 @@ function Hand(p: { t: Text; tiles: Tile[]; active: boolean; playable: Tile[]; pi
   );
 }
 
-function Felt(p: { t: Text; v: View; picked: Tile | null; arms: ArmIndex[]; onArm: (a: ArmIndex) => void; children: ComponentChildren }): JSX.Element {
+/** Room kept free around the tiles for the people at the table. */
+function margins(people: Person[], w: number, h: number): Record<Place, number> {
+  const has = (at: Place) => people.some((x) => x.place === at);
+  const wide = w > 700;
+  const side = wide ? 118 : h < 330 ? 78 : 47;
+  return { left: has('left') ? side : 14, right: has('right') ? side : 14, top: has('top') ? (wide ? 92 : 66) : 14, bottom: 16 };
+}
+
+function Felt(p: {
+  t: Text; scene: Scene; people: Person[]; picked: Tile | null; arms: ArmIndex[]; from: { current: DOMRect | null }; asked: number | null;
+  onArm: (a: ArmIndex) => void; onSkip: () => void; children: ComponentChildren;
+}): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const fit = useRef<Fit | undefined>(undefined);
-  const [size, setSize] = useState({ w: 350, h: 330 });
+  const [size, setSize] = useState({ w: 350, h: 430 });
   useLayoutEffect(() => {
     const el = box.current!;
     const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
@@ -178,9 +319,14 @@ function Felt(p: { t: Text; v: View; picked: Tile | null; arms: ArmIndex[]; onAr
     return () => watch.disconnect();
   }, []);
 
-  const { board, rules } = p.v;
+  const { view: v } = p.scene;
+  const owner = new Map(v.played.flatMap((tiles, seat) => tiles.map((x) => [x, p.people.find((q) => q.seat === seat)!] as const)));
+  const recent = new Set(Object.values(p.scene.last).flatMap((l) => (l.t === 'play' ? [l.tile] : [])));
+  const m = margins(p.people, size.w, size.h);
+  const room = { w: size.w - m.left - m.right, h: size.h - m.top - m.bottom };
+  const { board, rules } = v;
   if (board.root === null) fit.current = undefined;
-  const f = (fit.current = fitBoard(board, size.w, size.h, size.w > 700 ? 40 : 30, fit.current));
+  const f = (fit.current = fitBoard(board, room.w, room.h, size.w > 700 ? 44 : 31, fit.current));
   const spots = layoutBoard(board, f.width, f.height);
 
   // Where the picked tile would land on each open end.
@@ -196,25 +342,79 @@ function Felt(p: { t: Text; v: View; picked: Tile | null; arms: ArmIndex[]; onAr
     }
   }
   const b = bounds([...spots, ...ghosts.map((g) => g.spot)]);
-  const unit = Math.min(f.unit, size.w / (b.w + 0.6), size.h / (b.h + 0.6));
+  const unit = Math.min(f.unit, room.w / (b.w + 0.6), room.h / (b.h + 0.6));
   const cx = b.x + b.w / 2;
   const cy = b.y + b.h / 2;
-  const at = (s: Spot) => `translate(${size.w / 2 + (s.x - cx) * unit}px, ${size.h / 2 + (s.y - cy) * unit}px) rotate(${s.angle}deg) scale(${unit / 100})`;
+  const px = (s: Spot) => ({ x: m.left + room.w / 2 + (s.x - cx) * unit, y: m.top + room.h / 2 + (s.y - cy) * unit });
+  const at = (s: Spot) => `translate(${px(s).x}px, ${px(s).y}px) rotate(${s.angle}deg) scale(${unit / 100})`;
   const ends = openEnds(board).map((e) => e.value).join(', ');
-  const last = useRef<number | undefined>(undefined);
-  const seen = useRef(new Set<number>());
-  const newest = spots.length ? spots.map((s) => s.tile).find((x) => !seen.current.has(x)) : undefined;
-  if (newest !== undefined) last.current = newest;
-  seen.current = new Set(spots.map((s) => s.tile));
+  const flight = p.scene.flight;
+  const flying = flight && spots.find((x) => x.tile === flight.tile);
+  const flyer = flight && p.people.find((x) => x.seat === flight.seat);
 
+  // Every tile crosses the table from the person who played it.
+  useLayoutEffect(() => {
+    const el = flight && box.current!.querySelector<SVGGElement>(`[data-placed="${flight.tile}"]`);
+    if (!el || !flying || !flyer || still()) return;
+    const mine = flight.seat === v.seat;
+    const ms = paced(mine ? PACE.flyMine : PACE.fly);
+    const felt = box.current!.getBoundingClientRect();
+    const hand = mine ? p.from.current : null;
+    p.from.current = null;
+    const start = hand ? { x: hand.x + hand.width / 2 - felt.x, y: hand.y + hand.height / 2 - felt.y }
+      : { left: { x: 24, y: size.h / 2 }, right: { x: size.w - 24, y: size.h / 2 }, top: { x: size.w / 2, y: 30 }, bottom: { x: size.w / 2, y: size.h + 40 } }[flyer.place];
+    const end = px(flying);
+    const k = unit / 100;
+    const k0 = hand ? hand.width / 100 : k * 0.8;
+    // Turn the short way round.
+    const from = hand ? 0 : { left: 90, right: -90, top: 180, bottom: 0 }[flyer.place];
+    const turn = flying.angle + (((from - flying.angle + 180) % 360) + 360) % 360 - 180;
+    const pose = (x: number, y: number, a: number, s: number) => `translate(${x}px, ${y}px) rotate(${a}deg) scale(${s})`;
+    el.animate([
+      { transform: pose(start.x, start.y, turn, k0), easing: 'cubic-bezier(.3,.1,.4,1)' },
+      { transform: pose(start.x + (end.x - start.x) * 0.8, start.y + (end.y - start.y) * 0.8 - 12, flying.angle + (turn - flying.angle) * 0.12, k * 1.55), offset: 0.7, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { transform: pose(end.x, end.y, flying.angle, k) },
+    ], { duration: ms });
+    if (!mine) {
+      // It leaves the rack with its back to us and turns over on the way.
+      el.querySelector('.drop')!.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0.04)', offset: 0.32 }, { transform: 'scaleX(1)', offset: 0.6 }, { transform: 'scaleX(1)' }], { duration: ms });
+      el.querySelector('.tile-back')!.animate([{ opacity: 1 }, { opacity: 1, offset: 0.32 }, { opacity: 0, offset: 0.33 }, { opacity: 0 }], { duration: ms });
+    }
+    el.querySelector('.tile-shade')!.animate([{ opacity: 0.1 }, { opacity: 0.16, offset: 0.7 }, { opacity: 0.35 }], { duration: ms });
+    const late = { duration: paced(520), delay: ms * 0.97, easing: 'ease-out' };
+    box.current!.querySelector('.thump')?.animate([{ transform: 'scale(.35)', opacity: 0.9 }, { transform: 'scale(1.25)', opacity: 0 }], late);
+    if (p.scene.finale || isDouble(flight.tile)) {
+      const far = p.scene.finale ? 7 : 3;
+      box.current!.animate([{ transform: 'none' }, { transform: `translateY(${far}px)` }, { transform: `translateY(${-far / 2}px)` }, { transform: 'none' }], { duration: paced(260), delay: ms * 0.97 });
+    }
+  }, [flight]);
+
+  const lead = v.phase === 'play' && !p.scene.dealing ? p.people.find((x) => x.seat === v.turn) : undefined;
   return (
-    <div class="felt" ref={box}>
-      <svg width={size.w} height={size.h} role="group" aria-label={board.root === null ? p.t.emptyBoard : p.t.board(ends)}>
-        {spots.map((s) => (
-          <g key={s.tile} class={`placed ${s.tile === last.current ? 'newest' : ''}`} style={{ transform: at(s) }} data-placed={s.tile}>
-            <g class="drop"><g transform="translate(-50 -100)"><TileArt a={s.first} b={s.second} /></g></g>
-          </g>
-        ))}
+    <div class="felt" ref={box} data-asked={p.asked !== null}>
+      <div class="cloth">
+      {p.people.map((x) => <i key={x.seat} class={`edge at-${x.place}`} data-tone={x.tone} />)}
+      <i class={`lamp at-${lead?.place ?? 'none'}`} data-tone={lead?.tone} />
+      <Medallion />
+      <Palms />
+      </div>
+      <svg class="board" width={size.w} height={size.h} role="group" aria-label={board.root === null ? p.t.emptyBoard : p.t.board(ends)}>
+        {flying && flyer && (
+          <g style={{ transform: `translate(${px(flying).x}px, ${px(flying).y}px)` }} data-tone={flyer.tone}><circle class="thump" r={unit * 1.7} /></g>
+        )}
+        {[...spots].sort((x, y) => Number(x.tile === flight?.tile) - Number(y.tile === flight?.tile)).map((s) => {
+          const who = owner.get(s.tile);
+          return (
+            <g key={s.tile} class={`placed ${s.tile === flight?.tile ? 'newest' : ''} ${recent.has(s.tile) ? 'recent' : ''} ${p.asked !== null && who?.seat === p.asked ? 'theirs' : ''}`}
+              data-tone={who?.tone} style={{ transform: at(s) }} data-placed={s.tile}>
+              <g class="drop"><g transform="translate(-50 -100)">
+                <TileArt a={s.first} b={s.second} angle={s.angle} />
+                <rect class="owner" x="3" y="3" width="94" height="194" rx="15" />
+                <rect class="tile-back" x="3" y="3" width="94" height="194" rx="15" />
+              </g></g>
+            </g>
+          );
+        })}
         {ghosts.map(({ arm, spot }) => (
           <g key={arm} class="ghost" style={{ transform: at(spot) }} role="button" tabIndex={0} data-arm={arm}
             aria-label={p.t.endOption(spot.first)} onClick={() => p.onArm(arm)}
@@ -224,8 +424,45 @@ function Felt(p: { t: Text; v: View; picked: Tile | null; arms: ArmIndex[]; onAr
           </g>
         ))}
       </svg>
+      {flying && flyer && flyer.seat !== v.seat && !p.scene.finale && (
+        <span key={flying.tile} class="tag" data-tone={flyer.tone} aria-hidden="true"
+          style={{ left: `${Math.max(48, Math.min(size.w - 48, px(flying).x))}px`, top: `${px(flying).y - unit * (Math.abs(flying.angle % 180) === 90 ? 0.5 : 1) - 5}px`, animationDelay: `${paced(PACE.fly * 0.9)}ms` }}>
+          {flyer.name}
+        </span>
+      )}
+      {p.scene.dealing && <Deal people={p.people} each={v.rules.handSize} w={size.w} h={size.h} onSkip={p.onSkip} label={p.t.skip} />}
       {p.children}
     </div>
+  );
+}
+
+/** Washing the tiles, face down, and handing them out. "Dar agua". */
+function Deal(p: { people: Person[]; each: number; w: number; h: number; onSkip: () => void; label: string }): JSX.Element {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (still()) return;
+    const n = p.people.length;
+    const spread = Math.min(p.w, p.h) * 0.36;
+    ref.current!.querySelectorAll('i').forEach((el, i) => {
+      const to = p.people[i % n]!.place;
+      const a = (i * 2.4) + Math.random();
+      const far = spread * (0.25 + 0.75 * Math.sqrt(Math.random()));
+      const pose = (x: number, y: number, r: number, s = 1) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+      const swirl = (k: number) => pose(Math.cos(a + k) * far * (1 - 0.25 * Math.sin(k * 2 + i)), Math.sin(a + k) * far * (1 - 0.25 * Math.cos(k + i)), a * 57 + k * 80 * (i % 2 ? 1 : -1));
+      const off = { left: [-p.w / 2 + 10, 0, 90], right: [p.w / 2 - 10, 0, 90], top: [0, -p.h / 2 + 14, 0], bottom: [0, p.h / 2 + 30, 0] }[to];
+      const slot = (Math.floor(i / n) - (p.each - 1) / 2) * 13;
+      const end = to === 'left' || to === 'right' ? pose(off[0]!, slot, 90, 0.5) : pose(slot, off[1]!, 0, 0.5);
+      const leave = 0.6 + (i / (n * p.each)) * 0.24;
+      el.animate([
+        { transform: swirl(0) }, { transform: swirl(1.1), offset: 0.2 }, { transform: swirl(2.3), offset: 0.4 },
+        { transform: swirl(3.1), offset: leave, easing: 'cubic-bezier(.4,0,.2,1)' }, { transform: end, offset: leave + 0.15 }, { transform: end },
+      ], { duration: paced(PACE.deal), fill: 'both' });
+    });
+  }, []);
+  return (
+    <button class="deal" ref={ref} onClick={p.onSkip} aria-label={p.label}>
+      {Array.from({ length: p.people.length * p.each }, (_, i) => <i key={i} />)}
+    </button>
   );
 }
 
@@ -240,8 +477,9 @@ function Announcer({ t, scene, names }: { t: Text; scene: Scene; names: string[]
   return <p class="sr" aria-live="polite">{lines.join('. ')}</p>;
 }
 
-function Summary(p: TableProps): JSX.Element {
-  const { t, scene, names } = p;
+function Summary(p: TableProps & { people: Person[] }): JSX.Element {
+  const { t, scene, names, people } = p;
+  const tone = (seat: number) => people.find((x) => x.seat === seat)!.tone;
   const { view: v, log } = scene;
   const r = v.result!;
   const mine = sideOf(v.rules, v.seat);
@@ -272,6 +510,7 @@ function Summary(p: TableProps): JSX.Element {
 
   return (
     <dialog class="sheet summary" ref={ref} onCancel={(e) => e.preventDefault()} aria-labelledby="sum-title">
+      {over && v.winner === mine && <Confetti />}
       <h2 id="sum-title">{title}</h2>
       {over && scene.shutout && <p>{t.shutout}</p>}
       {r.how === 'blocked' && <p>{t.blocked}</p>}
@@ -280,8 +519,8 @@ function Summary(p: TableProps): JSX.Element {
         <table class="tally">
           <tbody>
             {sorted.map((row) => (
-              <tr key={`${row.side}${row.kind}${row.paid}`} class={row.paid ? '' : 'unpaid'}>
-                <td>{sideName(t, v, names, row.side)}</td>
+              <tr key={`${row.side}${row.kind}${row.paid}`} class={row.paid ? '' : 'unpaid'} data-tone={tone(row.side)}>
+                <td class="side">{sideName(t, v, names, row.side)}</td>
                 <td>{t.kinds[row.kind]}{!row.paid && <small> {t.notPaid}</small>}</td>
                 <td class="num">{row.points > 0 ? '+' : ''}{row.points}</td>
               </tr>
@@ -289,11 +528,11 @@ function Summary(p: TableProps): JSX.Element {
           </tbody>
         </table>
       )}
-      <Scores t={t} v={v} names={names} title={t.total} />
+      <Scores t={t} v={v} people={people} title={t.total} />
       <h3>{t.left}</h3>
       <ul class="leftovers">
         {r.hands.map((h, s) => (
-          <li key={s}>
+          <li key={s} data-tone={tone(s)}>
             <span>{s === v.seat ? t.you : names[s]}</span>
             <span class="mini">{h.map((x) => <TileSvg key={x} a={lo(x)} b={hi(x)} class={isDouble(x) ? 'dbl' : ''} />)}</span>
             <b>{sumPips(h)}</b>
