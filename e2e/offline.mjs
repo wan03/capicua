@@ -21,9 +21,17 @@ async function playMatch(game, index) {
     await page.waitForFunction(() => document.querySelectorAll('.placed').length > 14, null, { polling: 5, timeout: 4_000 })
       .then(() => page.screenshot({ path: `${SHOTS}/${game}.png` }), () => undefined);
   }
-  await matchOver(page, 30_000).catch(async () => {
+  // A long match on a busy computer is fine; one where nothing has moved for ten seconds is not.
+  await (async () => {
+    for (let taps = -1; ;) {
+      if (await matchOver(page, 10_000).then(() => true, () => false)) return;
+      const now = await page.evaluate(() => window.taps);
+      if (now === taps || now > 5000) throw new Error('stuck');
+      taps = now;
+    }
+  })().catch(async () => {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${game}-stuck.png` });
-    throw new Error(`${game}: match did not finish`);
+    throw new Error(`${game}: match stopped or never ends`);
   });
   const { taps, wide } = await page.evaluate(() => ({ taps: window.taps, wide: window.wide }));
   if (wide) throw new Error(`${game}: the page is wider than the phone`);
