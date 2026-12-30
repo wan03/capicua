@@ -11,7 +11,7 @@ export const PHONE = { viewport: { width: 375, height: 700 }, deviceScaleFactor:
 
 export const launch = () => chromium.launch({ channel: process.env.CI ? undefined : 'chrome' });
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 /** Serves the built app the way Cloudflare does: unknown paths get the app, /index.html redirects to /. */
 export async function serveBuild() {

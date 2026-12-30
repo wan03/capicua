@@ -163,15 +163,44 @@ button:disabled { color: var(--soft); cursor: default; }
 .seats .empty { color: var(--soft); flex: 1; }
 .facts { color: var(--soft); }
 .offline-bar { background: var(--felt); border-radius: 8px; padding: 0.4rem 0.8rem; margin-top: 0.6rem; }
-.react { position: relative; }
-.react-list {
-  position: absolute; right: 0; bottom: calc(100% + 0.4rem); z-index: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;
-  width: 15rem; background: var(--wall); border: 1px solid var(--wall-3); border-radius: 12px; padding: 0.5rem;
-}
+.say { padding: 0 0.35rem; } .say img { display: block; width: 38px; height: 38px; object-fit: contain; }
+.say:disabled { opacity: 0.45; }
+.sayings { width: min(100%, 34rem); }
+.sayings h2 { margin: 0.2rem 0 0.5rem; font-size: 1.15rem; } .sayings section + section { margin-top: 1.1rem; }
+.says { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
+.sayings .says button { font-size: 0.84rem; padding-inline: 0.2rem; }
+.says button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.4rem 0.2rem 0.5rem; border-radius: 14px; font: 600 0.86rem/1.15 var(--display); }
+.sayings .says button { font-size: 0.84rem; padding-inline: 0.2rem; }
+.says img { width: 58px; height: 58px; object-fit: contain; transition: transform 0.2s cubic-bezier(.3, 1.8, .5, 1); }
+.sayings .says button { font-size: 0.84rem; padding-inline: 0.2rem; }
+.says button:hover img, .says button:focus-visible img { transform: scale(1.2) rotate(-6deg); }
+.sayings .says button { font-size: 0.84rem; padding-inline: 0.2rem; }
+.aim { display: grid; gap: 0.6rem; justify-items: stretch; } .aim > img { width: 96px; height: 96px; object-fit: contain; justify-self: center; } .aim h2 { margin: 0; text-align: center; }
+.aim button:not(.quiet) { display: flex; align-items: center; justify-content: center; gap: 0.7rem; font-size: 1.15rem; }
+.aim .mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--tone); color: var(--ink); font: 800 1rem/1 var(--display); }
+
+/* Reactions acted out over the table */
+.stage, .act { position: absolute; inset: 0; pointer-events: none; } .stage { z-index: 5; }
+.sticker, .splat, .bit { position: absolute; left: 0; top: 0; }
+.splat { opacity: 0; }
+.sticker, .splat { width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); object-fit: contain; filter: drop-shadow(0 6px 5px #0007); }
+.act[data-still='true'] :is(.bit, .extra) { display: none; }
+.bit { opacity: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; font: 800 26px/18px var(--display); text-align: center; color: var(--mango); text-shadow: 0 2px 0 #0008; white-space: nowrap; }
+.bit.heart { color: #ff5f7f; } .bit.note { color: var(--ivory); }
+.bit.ha { color: var(--ivory); font-size: 28px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.bit.juice { background: #d6301f; border-radius: 50% 50% 50% 0; } .bit:is(.tear, .flame)::before { content: ''; position: absolute; inset: 0; rotate: 45deg; }
+.bit.tear::before { background: #6fd3ff; border-radius: 0 50% 50% 50%; box-shadow: inset 2px 2px 0 #fff9; }
+.bit.steam { background: #fff; border-radius: 50%; filter: blur(5px); } .bit.petal { background: #ff5f7f; border-radius: 80% 0; }
+.bit.corn { background: radial-gradient(circle at 35% 35%, #fffef0 40%, #ffd976); border-radius: 45% 60% 50% 65%; }
+.bit.flame { width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.bit.flame::before { background: radial-gradient(circle at 68% 68%, #fff3a8 14%, #ffbe3d 36%, #f2511b 74%); border-radius: 0 65% 50% 65%; }
+.glow { position: absolute; inset: 0; border-radius: 14px; opacity: 0; background: linear-gradient(to top, #ff5a1fcc, #ffb03d55 35%, transparent 65%); }
+.flood { position: absolute; inset: 62% 0 0; border-radius: 0 0 14px 14px; transform: translateY(100%); background: linear-gradient(#bdf0ffcc, #3fb4e899 10%, #1d7fb8bb); }
+.act { overflow: visible; } .act[data-act='lagrimas'], .act[data-act='candela'], .act[data-act='caracol'] { overflow: hidden; border-radius: 14px; }
 
 /* Table */
 .table-screen {
-  height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.4rem; max-width: 80rem; margin: 0 auto;
+  height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; max-width: 80rem; margin: 0 auto;
   padding: max(0.4rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
 }
 .bar { display: flex; align-items: center; gap: 0.6rem; }
@@ -189,6 +218,8 @@ button:disabled { color: var(--soft); cursor: default; }
 
 /* Painted tables */
 .painting { position: absolute; inset: 0; display: block; }
+img.painting { width: 100%; height: 100%; object-fit: cover; }
+.painting.full { opacity: 0; transition: opacity 0.35s; } .painting.full[data-ready='true'] { opacity: 1; }
 .table-word { font-family: var(--display); font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; fill: #fbf6e6; stroke: #1c0d08; stroke-width: 0.16em; stroke-linejoin: round; paint-order: stroke fill; }
 .felt:not([data-paint='clasica']) .palms { display: none; }
 .felt:not([data-paint='clasica']) .lamp { opacity: 0.5; } .felt .lamp.at-none { opacity: 0 !important; }
@@ -246,6 +277,10 @@ b.low { color: #ffd9cf !important; }
   background: var(--ivory); color: var(--ink); border-radius: 8px; padding: 0.15rem 0.6rem; font: 600 0.95rem/1.35 var(--display);
   white-space: nowrap; animation: pop 0.16s ease-out;
 }
+.bubble.said { white-space: normal; width: max-content; max-width: 11rem; text-align: center; z-index: 6; }
+/* What the player says floats over the edge of the table, so nothing in the row moves. */
+.mine-top { position: relative; }
+.mine-top .bubble.said { position: absolute; left: 0.2rem; bottom: calc(100% + 0.2rem); max-width: 14rem; box-shadow: 0 3px 0 #0005; }
 .bubble.score { background: var(--mango); }
 .seat .bubble { position: absolute; z-index: 3; box-shadow: 0 3px 0 #0005; }
 .bubble.pass { background: #26343a; color: var(--ivory); }
@@ -309,7 +344,7 @@ b.low { color: #ffd9cf !important; }
 .mine-top > * { flex-shrink: 0; }
 @media (max-width: 480px) {
   /* Beside another button, the slam keeps only its picture. */
-  .mine-top:has(.react, .small:not(.slam), .bubble) .slam span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .mine-top:has(.small:not(.slam, .say), .bubble:not(.said)) .slam span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .status { font: 600 1.05rem/1.2 var(--display); color: var(--soft); flex: 1 1 0; min-width: 0; max-height: 2.4em; overflow: hidden; }
 .is-turn .status { color: var(--mango); }
@@ -322,12 +357,12 @@ b.low { color: #ffd9cf !important; }
 .slam { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 1rem/1.2 var(--display); }
 .slam[aria-pressed='true'] { background: #d6402b; border-color: var(--ivory); color: #fff; animation: throb 0.5s ease-in-out infinite alternate; }
 @keyframes throb { to { transform: scale(1.06); } }
-.hand-tile.wound .tile, .hand[data-slam='true'] .can .tile { animation: tremble 0.12s linear infinite alternate !important; }
-.hand-tile.wound { transform: translateY(-26px) scale(1.16); z-index: 5; }
-.hand-tile.wound .tile-face, .hand[data-slam='true'] .can .tile-face { stroke: #ff6a4d; stroke-width: 9; }
+.hand-tile[data-wound] .tile, .hand[data-slam='true'] .can .tile { animation: tremble 0.12s linear infinite alternate !important; }
+.hand-tile[data-wound] { transform: translateY(-26px) scale(1.16); z-index: 5; }
+.hand-tile[data-wound] .tile-face, .hand[data-slam='true'] .can .tile-face { stroke: #ff6a4d; stroke-width: 9; }
 @keyframes tremble { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
 .hand-tile { -webkit-touch-callout: none; user-select: none; }
-.hand-tile.lifted { z-index: 5; transition: none; cursor: grabbing; }
+.hand-tile[data-lifted] { z-index: 5; transition: none; cursor: grabbing; }
 .hand[data-dealing='true'] .hand-tile { opacity: 0; }
 .hand[data-dealing='false'] .hand-tile .tile { animation: rise-tile 0.4s cubic-bezier(.3, 1.5, .5, 1) calc(var(--i) * 45ms) backwards; }
 @keyframes rise-tile { from { transform: translateY(-50px) rotate(8deg); opacity: 0; } }

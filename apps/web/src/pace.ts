@@ -14,6 +14,11 @@ export function setTempo(t: Tempo): void {
 }
 export const paced = (ms: number): number => (ms * FACTOR[tempo]) / speed;
 
+/** Reactions keep their own time, whatever the table's tempo, and stay long enough to be seen even in tests. */
+export const real = (ms: number): number => ms / Math.min(speed, 8);
+/** True for automated tests that play at full speed. */
+export const quick = (): boolean => speed > 50;
+
 /** Milliseconds, at the normal tempo. */
 export const PACE = {
   /** From one tile to the next: the flight, a look at it, and the next player thinking. */

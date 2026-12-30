@@ -58,6 +58,62 @@ const checks = {
     await page.waitForSelector('.hand-tile.can, .summary');
     expect(await page.evaluate(() => document.fonts.check('600 16px "Bricolage Grotesque"')), 'the font is missing offline');
   },
+  async 'a chosen painting stays with no network, and others show their small copy'() {
+    const { context, page } = await open('painting');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    const paint = (id) => page.evaluate((x) => localStorage.setItem('capicua.table', x), id);
+    await paint('ron');
+    await start(page, 'block');
+    await page.waitForSelector('.painting.full[data-ready=true]');
+    await page.waitForFunction(async () => (await (await caches.open('mesas')).keys()).length === 1);
+    await context.setOffline(true);
+    await page.reload();
+    await page.click('.continue');
+    await page.waitForSelector('.painting.full[data-ready=true]');
+    await paint('garita');
+    await page.reload();
+    await page.click('.continue');
+    await page.waitForFunction(() => { const i = document.querySelector('.felt img.painting'); return i?.complete && i.naturalWidth > 0; });
+    expect((await page.getAttribute('.painting.full', 'data-ready')) !== 'true', 'an unseen painting claims to be ready offline');
+    // The browser reports the picture it could not fetch; that is the point of this check.
+    for (let i = errors.length; i--;) if (errors[i].startsWith('painting: Failed to load resource')) errors.splice(i, 1);
+  },
+  async 'tiles never follow a pointer that let go'() {
+    const { page } = await open('stray', { hasTouch: false, isMobile: false });
+    await start(page, 'internacional');
+    const moved = () => page.$$eval('.hand-tile', (all) => all.filter((x) => x.style.transform).length);
+    const sweep = async () => {
+      for (const tile of await page.$$('.hand-tile')) {
+        const at = await tile.boundingBox();
+        if (!at) continue;
+        await page.mouse.move(at.x + 8, at.y + 30);
+        await page.mouse.move(at.x + at.width - 8, at.y + 60, { steps: 3 });
+      }
+    };
+    const middle = async (tile) => { const at = await tile.boundingBox(); return [at.x + at.width / 2, at.y + at.height / 2]; };
+
+    // Let go outside the tile, before the drag had begun.
+    await page.mouse.move(...(await middle(await page.waitForSelector('.hand-tile.can'))));
+    await page.mouse.down();
+    await page.mouse.move(190, 20);
+    await page.mouse.up();
+    await sweep();
+    expect((await moved()) === 0, `${await moved()} tiles followed the mouse after it let go outside`);
+
+    // The turn ends while a tile is in the air.
+    const tile = await page.waitForSelector('.hand-tile.can');
+    const [x, y] = await middle(tile);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 10, y - 40, { steps: 4 });
+    expect((await moved()) === 1, 'the tile does not follow the finger');
+    await playOne(page);
+    await page.waitForTimeout(100);
+    await sweep();
+    await page.mouse.up();
+    expect((await moved()) === 0, `${await moved()} tiles were left out of place after the turn ended`);
+  },
   async 'house rules change the game'() {
     const { page } = await open('options');
     await page.click('[data-game=dominicano]');
@@ -151,6 +207,57 @@ const checks = {
     }
     expect(sizes.size === 1, `the table had ${sizes.size} heights: ${[...sizes]}`);
   },
+  async 'reactions: every one plays, one at a time, and they can be turned off'() {
+    const { page } = await open('say', { reducedMotion: 'no-preference' });
+    await page.goto(`${SITE}/?speed=20`);
+    await start(page, 'dominicano');
+    await page.waitForSelector('.hand-tile.can', { timeout: 15000 });
+    const width = await page.$eval('.felt', (e) => e.clientWidth);
+    await page.click('.say');
+    await audit(page, 'reactions');
+    const ids = await page.$$eval('[data-say]', (all) => all.map((x) => x.dataset.say));
+    // Only the player's own: bots answer with the same ones. Noted by the page as each scene appears: at this speed it may be over before a question gets there.
+    await page.evaluate(() => {
+      window.seen = {};
+      new MutationObserver(() => document.querySelectorAll('.act[data-by="0"]').forEach((act) => {
+        if (act.querySelector('.sticker')) window.seen[act.dataset.act] ??= { busy: document.querySelector('.say').disabled, width: document.querySelector('.felt').clientWidth };
+      })).observe(document.body, { childList: true, subtree: true });
+    });
+    expect(ids.length === 15, `${ids.length} reactions`);
+    for (const id of ids) {
+      if (!(await page.$('.sayings'))) await page.click('.say');
+      await page.click(`[data-say=${id}]`);
+      if (await page.$('.aim')) await page.click('.aim [data-to="2"]');
+      const seen = await (await page.waitForFunction((id) => window.seen[id], id)).jsonValue();
+      expect(seen.busy, 'a second reaction can start over the first');
+      expect(seen.width === width, `${id} moves the table`);
+      await page.waitForSelector('.act[data-by="0"]', { state: 'detached' });
+    }
+    await page.waitForFunction(() => !document.querySelector('.act'));
+    await page.click('.icon');
+    await page.locator('.menu .choice').filter({ hasText: 'Reactions' }).locator('button').last().click();
+    await page.click('.menu .main');
+    // A bot may have been halfway through its answer.
+    await page.waitForFunction(() => !document.querySelector('.act'));
+    await page.click('.say');
+    await page.click('[data-say=risa]');
+    await page.waitForTimeout(60);
+    expect(!(await page.$('.act')), 'a reaction shows after they were turned off');
+  },
+  async 'a painting gets sharp even when the picture for the other shape arrives last'() {
+    const { page } = await open('late-painting', { serviceWorkers: 'block' });
+    await page.addInitScript(() => localStorage.setItem('capicua.table', 'habana'));
+    let late;
+    const asked = new Promise((r) => { late = r; });
+    await page.route(/habana-(?!small|wide)[^/]*\.webp/, async (route) => { late(); await new Promise((r) => setTimeout(r, 1500)); await route.continue().catch(() => {}); });
+    await page.goto(`${SITE}/?speed=1`);
+    await start(page, 'dominicano');
+    await asked;
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForSelector('.painting.full[src*=wide][data-ready=true]', { timeout: 8000 });
+    await page.waitForTimeout(2200);
+    expect(await page.$('.painting.full[data-ready=true]'), 'the sharp painting went away');
+  },
   async 'back button'() {
     const { page } = await open('back');
     await start(page, 'draw');
@@ -209,7 +316,7 @@ const checks = {
 };
 
 const failures = [];
-await Promise.all(Object.entries(checks).map(async ([name, run]) => {
+await Promise.all(Object.entries(checks).filter(([name]) => name.includes(process.argv[2] ?? '')).map(async ([name, run]) => {
   try {
     await run();
     console.log(`ok    ${name}`);

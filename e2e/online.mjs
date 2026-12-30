@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { autoplay, launch, matchOver, PHONE, serveWorker, SHOTS, watch } from './browser.mjs';
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const remote = process.argv[2];
+const remote = process.argv[2] || undefined;
 const server = remote ? null : await serveWorker('STATS:1');
 const SITE = remote ?? server.url;
 const browser = await launch();
@@ -83,13 +83,13 @@ const tests = {
     expect((await hand(luis)) === before, 'the hand changed after a refresh');
     // Chrome does not cut open sockets when set offline, so close it from the page's side.
     await luis.close();
-    await ana.waitForSelector('.seat em');
+    await ana.waitForSelector('.seat-name em');
     await shot(ana, 'away');
     const again = await luis.context().newPage();
     await again.goto(`${SITE}/t/${code}?speed=2000`);
     await again.waitForSelector('.hand-tile');
     expect((await hand(again)) === before, 'the hand changed after coming back');
-    await ana.waitForFunction(() => !document.querySelector('.seat em'));
+    await ana.waitForFunction(() => !document.querySelector('.seat-name em'));
     // Leaving for good hands the seat to a bot.
     await again.click('.icon');
     await again.click('.menu .actions button:not(.main)');
@@ -126,8 +126,10 @@ const tests = {
     await luis.waitForSelector('.react');
     await luis.click('.react > button');
     await shot(luis, 'react');
-    await luis.click('.react-list button');
+    await luis.click('[data-say=chancleta]');
+    if (await luis.$('.aim')) await luis.click('.aim [data-to]');
     await ana.waitForSelector('.bubble.said');
+    await ana.waitForSelector('[data-act=chancleta] .sticker');
   },
   async 'full for today, unreachable, and unknown tables'() {
     const broken = `window.WebSocket = class { constructor() { setTimeout(() => this.onclose?.({ code: 1006 }), 5); } close() {} };`;

@@ -1,5 +1,5 @@
 import { buildRules, isGameId, type Move } from '@capicua/engine';
-import { NAME_MAX, REACTIONS, TURN_SECONDS, type Config, type ToServer } from './protocol.ts';
+import { AIMED, NAME_MAX, REACTIONS, TURN_SECONDS, type Config, type Reaction, type ToServer } from './protocol.ts';
 
 type Loose = Record<string, unknown>;
 const isObject = (x: unknown): x is Loose => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -60,7 +60,10 @@ export function parse(raw: string | ArrayBuffer): ToServer | null {
     case 'late':
       return isCount(x.n) ? { t: x.t, n: x.n } : null;
     case 'react':
-      return REACTIONS.includes(x.id as 'nice') ? { t: 'react', id: x.id as 'nice' } : null;
+      if (!REACTIONS.includes(x.id as Reaction)) return null;
+      // Only some reactions are aimed, and those always are.
+      if (!AIMED.includes(x.id as 'beso')) return x.to === undefined ? { t: 'react', id: x.id as Reaction } : null;
+      return isCount(x.to) && x.to < 4 ? { t: 'react', id: x.id as Reaction, to: x.to } : null;
     case 'start':
     case 'leave':
       return { t: x.t };

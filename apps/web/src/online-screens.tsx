@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { buildRules } from '@capicua/engine';
-import { CODE, CODE_LETTERS, NAME_MAX, REACTIONS, TURN_SECONDS, type Config } from '../../server/src/protocol.ts';
+import { CODE, CODE_LETTERS, NAME_MAX, TURN_SECONDS, type Config } from '../../server/src/protocol.ts';
 import { Choice, Menu, RulesList } from './app.tsx';
 import type { Lang, Text } from './i18n.ts';
 import { hasSeat, savedName, type OnlineTable } from './online.ts';
@@ -168,7 +168,6 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   const { t, online } = p;
   const scene = useScene(p.playback);
   const [menu, setMenu] = useState(false);
-  const [reacting, setReacting] = useState(false);
   const [style, setStyle] = useState(savedStyle);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -185,22 +184,12 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   const notice = online.status !== 'open' ? `${t.reconnecting}…`
     : online.auto === null ? null
     : online.auto === online.seat ? t.playedForYou : t.playedFor(names[online.auto]!);
-  const said = Object.fromEntries(Object.entries(online.said).map(([s, id]) => [s, t.reactions[id]]));
 
   return (
     <>
       <Table t={t} title={t.games[table.config.game][0]} scene={scene} names={names} away={table.seats.map((s) => s?.away ?? false)}
-        paint={tableFor(style, table.config.game)} family={style.family} said={said} clock={clock} notice={notice} canContinue={online.status === 'open'}
-        onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave}>
-        <div class="react">
-          <button class="small" aria-expanded={reacting} onClick={() => setReacting(!reacting)}>{t.react}</button>
-          {reacting && (
-            <div class="react-list">
-              {REACTIONS.map((id) => <button key={id} onClick={() => { online.react(id); setReacting(false); }}>{t.reactions[id]}</button>)}
-            </div>
-          )}
-        </div>
-      </Table>
+        paint={tableFor(style, table.config.game)} family={style.family} said={online.chat.said} onSay={(id, to) => online.react(id, to)} clock={clock} notice={notice} canContinue={online.status === 'open'}
+        onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave} />
       {menu && (
         <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveOnline} onLeave={p.onLeave} onClose={() => setMenu(false)}>
           <p class="facts">{t.code}: <b>{table.code}</b></p>

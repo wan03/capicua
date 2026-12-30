@@ -9,6 +9,8 @@ import { Confetti, Medallion, Palms } from './art.tsx';
 import { PACE, paced, still } from './pace.ts';
 import type { Last, Note, Scene } from './playback.ts';
 import { Painting, TABLES, type TableId } from './tables.tsx';
+import { Say, Stage, type Said } from './reactions.tsx';
+import type { Reaction } from '../../server/src/protocol.ts';
 import { TileArt, TileSvg } from './tile.tsx';
 import type { Text } from './i18n.ts';
 
@@ -22,8 +24,9 @@ export interface TableProps {
   family: string;
   /** Seats whose player has lost their connection. */
   away?: boolean[];
-  /** Preset reactions on show, by seat. */
-  said?: Record<number, string>;
+  /** Reactions on show, by the seat of whoever made them. */
+  said: Record<number, Said>;
+  onSay: (id: Reaction, to?: number) => void;
   /** Seconds left for whoever has the turn, or null when nobody is being timed. */
   clock?: number | null;
   notice?: string | null;
@@ -99,12 +102,13 @@ export function Table(p: TableProps): JSX.Element {
         <ul class="others" data-n={people.length - 1}>
           {people.filter((x) => x !== me).map((x) => (
             <Seat key={x.seat} t={t} who={x} v={v} turn={v.phase === 'play' && v.turn === x.seat && !scene.dealing} dealing={scene.dealing}
-              away={p.away?.[x.seat] ?? false} note={scene.notes[x.seat]} last={scene.last[x.seat]} said={p.said?.[x.seat]}
+              away={p.away?.[x.seat] ?? false} note={scene.notes[x.seat]} last={scene.last[x.seat]} said={p.said[x.seat]}
               clock={v.turn === x.seat ? p.clock : null} asked={asked === x.seat} onAsk={() => setAsked(asked === x.seat ? null : x.seat)} />
           ))}
         </ul>
         {scene.redealt && v.board.root === null && !scene.dealing && <p class="felt-note">{t.redeal}</p>}
         {p.notice && <p class="felt-note" role="status">{p.notice}</p>}
+        <Stage t={t} said={p.said} names={names} />
         {scene.finale && <Finale t={t} scene={scene} people={people} />}
         <div class="felt-facts">
           {v.rules.draw !== 'none' && <span>{t.boneyard(v.boneyard)}</span>}
@@ -114,14 +118,15 @@ export function Table(p: TableProps): JSX.Element {
 
       <section class={`mine ${myTurn ? 'is-turn' : ''}`} aria-label={t.you} data-tone={me.tone}>
         <div class="mine-top">
-          <button class={`who ${myTurn ? 'is-turn' : ''}`} aria-pressed={asked === v.seat} aria-label={t.whatPlayed(names[v.seat]!)}
+          <button class={`who ${myTurn ? 'is-turn' : ''}`} data-seat={v.seat} aria-pressed={asked === v.seat} aria-label={t.whatPlayed(names[v.seat]!)}
             onClick={() => setAsked(asked === v.seat ? null : v.seat)}>{me.mark}</button>
           {asked !== null && v.phase === 'play' && <Played t={t} v={v} who={people.find((x) => x.seat === asked)!} onClose={() => setAsked(null)} />}
           <p class={`status ${asked !== null ? 'sr' : ''}`}>{status}{myTurn && p.clock != null && <b class={p.clock <= 5 ? 'low' : ''}> {p.clock}</b>}</p>
-          <Bubble t={t} note={scene.notes[v.seat]} said={p.said?.[v.seat]} />
+          <Bubble t={t} note={scene.notes[v.seat]} said={p.said[v.seat]} />
           {v.phase === 'play' && v.mine.length > 0 && <button class="small slam" aria-pressed={slam} onClick={() => setSlam(!slam)}><SlamIcon /><span>{t.slam}</span></button>}
           {myTurn && v.legal.some((m) => m.t === 'draw') && <button class="small" onClick={() => p.onMove({ t: 'draw' })}>{t.draw}</button>}
           {myTurn && v.legal.some((m) => m.t === 'cede') && <button class="small" onClick={() => p.onMove({ t: 'cede' })}>{t.cede}</button>}
+          <Say t={t} people={people.filter((x) => x !== me)} busy={p.said[v.seat] !== undefined} onSay={p.onSay} />
           {p.children}
         </div>
         <Hand key={v.handNumber} t={t} tiles={v.mine} active={myTurn} dealing={scene.dealing} slam={slam} playable={plays.map((m) => m.tile)} picked={picked}
@@ -212,15 +217,15 @@ function Scores({ t, v, people, title, main }: { t: Text; v: View; people: Perso
   );
 }
 
-function Bubble({ t, note, said }: { t: Text; note?: Note; said?: string }): JSX.Element | null {
-  if (said) return <span class="bubble said">{said}</span>;
+function Bubble({ t, note, said }: { t: Text; note?: Note; said?: Said }): JSX.Element | null {
+  if (said) return <span class="bubble said" key={said.key}>{t.reactions[said.id]}</span>;
   if (!note) return null;
   const text = note.t === 'pass' ? t.pass : note.t === 'drew' ? t.drew(note.n) : note.t === 'ceded' ? t.ceded : `${note.points > 0 ? '+' : ''}${note.points}`;
   return <span class={`bubble ${note.t}`}>{text}</span>;
 }
 
 function Seat(p: {
-  t: Text; who: Person; v: View; turn: boolean; dealing: boolean; away: boolean; note?: Note; last?: Last; said?: string;
+  t: Text; who: Person; v: View; turn: boolean; dealing: boolean; away: boolean; note?: Note; last?: Last; said?: Said;
   clock?: number | null; asked: boolean; onAsk: () => void;
 }): JSX.Element {
   const { t, who } = p;
@@ -228,7 +233,7 @@ function Seat(p: {
   const relation = !p.v.rules.teams ? null : who.mate ? t.partner : t.rival;
   return (
     <li class={`seat at-${who.place} ${p.turn ? 'is-turn' : ''} ${who.mate ? 'mate' : ''} ${p.note?.t === 'pass' ? 'knocks' : ''}`} data-tone={who.tone}>
-      <button class={`who ${p.turn ? 'is-turn' : ''}`} aria-pressed={p.asked} aria-label={t.whatPlayed(who.name)} onClick={p.onAsk}>{who.mark}</button>
+      <button class={`who ${p.turn ? 'is-turn' : ''}`} data-seat={who.seat} aria-pressed={p.asked} aria-label={t.whatPlayed(who.name)} onClick={p.onAsk}>{who.mark}</button>
       <span class="seat-name">
         {who.name}{relation && <small> {relation}</small>}{p.away && <em> {t.away}</em>}
       </span>
@@ -255,54 +260,72 @@ function Hand(p: {
   const kept = order.current.filter((x) => p.tiles.includes(x));
   const fresh = p.tiles.filter((x) => !kept.includes(x));
   order.current = kept.length ? [...kept, ...fresh] : [...fresh].sort((a, b) => a - b);
-  const drag = useRef<{ tile: Tile; x: number; y: number; moved: boolean } | null>(null);
+  /** The one tile being held, and the finger or mouse that holds it. */
+  const drag = useRef<{ tile: Tile; el: HTMLElement; pointer: number; x: number; y: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
   /** Holding a tile down winds it up for a slam. */
   const held = useRef(false);
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(hold.current), []);
+
+  /** Puts the held tile back in its place. Every way a drag can end comes through here. */
+  const release = () => {
+    const d = drag.current;
+    drag.current = null;
+    clearTimeout(hold.current);
+    if (d) {
+      delete d.el.dataset.wound;
+      delete d.el.dataset.lifted;
+      d.el.style.transform = '';
+    }
+    return d;
+  };
+  const cancel = (): void => {
+    if (release()?.moved) p.onLift(null);
+  };
+  useEffect(() => () => void release(), []);
+  // The turn can end while a tile is in the air: time runs out, or the tile is played another way.
+  useLayoutEffect(() => {
+    if (drag.current && !(p.active && p.playable.includes(drag.current.tile))) cancel();
+  });
 
   const down = (e: PointerEvent, tile: Tile): void => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    cancel();
     dragged.current = false;
     held.current = false;
-    if (e.button !== 0) return;
-    drag.current = { tile, x: e.clientX, y: e.clientY, moved: false };
     const el = e.currentTarget as HTMLElement;
-    clearTimeout(hold.current);
+    drag.current = { tile, el, pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    // From here on this tile hears about the pointer wherever it goes, so letting go is never missed.
+    el.setPointerCapture(e.pointerId);
     hold.current = setTimeout(() => {
       held.current = true;
-      el.classList.add('wound');
+      el.dataset.wound = '';
     }, 420);
   };
   const move = (e: PointerEvent): void => {
     const d = drag.current;
-    if (!d) return;
-    const el = e.currentTarget as HTMLElement;
+    if (!d || e.pointerId !== d.pointer) return;
+    if (e.buttons === 0) return cancel();
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved) {
       if (Math.hypot(dx, dy) < 9) return;
       d.moved = true;
       if (!held.current) clearTimeout(hold.current);
-      el.setPointerCapture(e.pointerId);
-      el.classList.add('lifted');
+      d.el.dataset.lifted = '';
       p.onLift(d.tile);
     }
-    el.style.transform = `translate(${dx}px, ${dy - 14}px) rotate(${Math.max(-9, Math.min(9, dx / 14))}deg) scale(1.08)`;
+    d.el.style.transform = `translate(${dx}px, ${dy - 14}px) rotate(${Math.max(-9, Math.min(9, dx / 14))}deg) scale(1.08)`;
   };
-  const up = (e: PointerEvent, cancelled = false): void => {
+  const up = (e: PointerEvent): void => {
     const d = drag.current;
-    drag.current = null;
-    clearTimeout(hold.current);
-    const el = e.currentTarget as HTMLElement;
-    el.classList.remove('wound');
-    if (!d?.moved) return;
-    // The browser may send a click after a drag; it must not play the tile a second time.
-    dragged.current = true;
-    if (cancelled) p.onLift(null);
-    else p.onDrop(d.tile, e.clientX, e.clientY, held.current);
-    el.classList.remove('lifted');
-    el.style.transform = '';
+    if (!d || e.pointerId !== d.pointer) return;
+    if (d.moved) {
+      // The browser may send a click after a drag; it must not play the tile a second time.
+      dragged.current = true;
+      p.onDrop(d.tile, e.clientX, e.clientY, held.current);
+    }
+    release();
   };
 
   return (
@@ -315,7 +338,7 @@ function Hand(p: {
             style={{ '--i': i }} aria-disabled={!can} aria-pressed={p.picked === x} aria-label={can || !p.active ? p.t.playTile(name) : p.t.cannotPlay(name)}
             data-tile={x} onClick={() => { if (can && !dragged.current) p.onTap(x, held.current); dragged.current = held.current = false; }}
             onContextMenu={(e) => e.preventDefault()}
-            onPointerDown={(e) => can && down(e, x)} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => up(e, true)}>
+            onPointerDown={(e) => can && down(e, x)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel}>
             <TileSvg a={lo(x)} b={hi(x)} />
           </button>
         );

@@ -181,7 +181,9 @@ export class Table extends DurableObject<Env> {
     switch (msg.t) {
       case 'sit': return this.move(ws, d, me.seat, msg.seat);
       case 'start': return !d.match && (me.seat === d.host || !this.socketAt(d.host)) ? this.deal(d, null) : undefined;
-      case 'react': return this.broadcast(() => ({ t: 'react', seat: me.seat, id: msg.id }));
+      case 'react':
+        if (msg.to !== undefined && (msg.to === me.seat || msg.to >= d.config.players)) return;
+        return this.broadcast(() => ({ t: 'react', seat: me.seat, id: msg.id, ...(msg.to === undefined ? {} : { to: msg.to }) }));
       case 'leave': return this.leave(ws, d, me.seat);
       case 'late': return this.late(d, msg.n);
       case 'next':

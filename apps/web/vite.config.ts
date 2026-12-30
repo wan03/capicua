@@ -15,6 +15,8 @@ function serviceWorker(): Plugin {
     closeBundle() {
       const files = readdirSync(out, { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile() && !['sw.js', '_headers'].includes(f.name) && !f.name.endsWith('.woff'))
+        // Full-size paintings are kept once someone picks them; the small ones and the stickers always.
+        .filter((f) => !f.name.endsWith('.webp') || f.name.includes('-small') || f.name.startsWith('sticker-'))
         .map((f) => join(f.parentPath, f.name).slice(out.length))
         .sort();
       const hash = createHash('sha256');

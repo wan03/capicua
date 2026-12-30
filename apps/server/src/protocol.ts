@@ -3,7 +3,9 @@ import type { BotLevel, GameEvent, GameId, Move, Overrides, View } from '@capicu
 /** Messages between the browser and a table. Shared by both sides. */
 
 export const TURN_SECONDS = [15, 30, 60, 120] as const;
-export const REACTIONS = ['nice', 'capicua', 'pass', 'wow', 'haha', 'hurry'] as const;
+/** Reactions thrown at someone, and then the ones for the whole table. */
+export const AIMED = ['chancleta', 'tomate', 'violin', 'beso', 'cafe', 'curita', 'ojos'] as const;
+export const REACTIONS = [...AIMED, 'candela', 'risa', 'lagrimas', 'palomitas', 'caracol', 'abanico', 'gallo', 'corona'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
 /** Letters and digits that cannot be mistaken for one another. */
@@ -27,7 +29,8 @@ export type ToServer =
   /** `n` is the move number being answered, so a late or repeated tap is ignored. */
   | { t: 'move'; n: number; move: Move }
   | { t: 'next'; n: number }
-  | { t: 'react'; id: Reaction }
+  /** `to` is the seat it is aimed at. */
+  | { t: 'react'; id: Reaction; to?: number }
   /** Someone's time is up; asks the table to check. */
   | { t: 'late'; n: number }
   | { t: 'leave' };
@@ -51,7 +54,7 @@ export type ToClient =
   /** The whole position, after joining. `left` is milliseconds until the turn runs out. */
   | { t: 'sync'; n: number; view: View; log: Scored[]; left: number | null }
   | { t: 'steps'; n: number; steps: Step[]; left: number | null; auto: number | null }
-  | { t: 'react'; seat: number; id: Reaction };
+  | { t: 'react'; seat: number; id: Reaction; to?: number };
 
 /** Reasons a table closes a connection for good. */
 export const CLOSED = { bad: 4400, full: 4403, missing: 4404, elsewhere: 4409, flood: 4429 } as const;

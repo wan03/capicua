@@ -73,13 +73,14 @@ J: free and open source does not have to look basic. Beautiful, playful, and cle
 - [x] Each player's last play stays beside them; tapping a player shows all their tiles and what they passed on
 - [x] Washing and dealing, slams, knocks on a pass, a stamp when the hand ends; drag a tile or tap it
 - [x] The player decides when to slam: press the button or hold the tile. The table shakes and the tiles jump
-- [x] 31 painted tables (scenes, flags, maps), with a family name; each player picks their own view
+- [x] 34 tables (painted scenes, flags, maps), with a family name; each player picks their own view
+- [x] 15 reactions that act themselves out, seven of them aimed at a player; an off switch; bots answer back
 - [x] New home page, and a cement floor pattern for each game
 
 ### Needs J
 - [x] Create the public repo and push; GitHub's checks pass
 - [x] First deploy; matches, seats, reactions, offline install and the rate limit checked on the live site
-- [ ] Compare the Durable Objects request count in the Cloudflare dashboard with the messages sent, to settle whether 20:1 applies to the free daily cap
+- [x] Compare the Durable Objects request count in the Cloudflare dashboard with the messages sent. It cannot settle whether 20:1 applies to the free daily cap: Cloudflare documents that the dashboard shows messages before the ratio. Plan for the low estimate.
 - [ ] Turn on private vulnerability reporting in the repo settings (SECURITY.md relies on it)
 - [x] Move to the Cloudflare account "OpenSource" (J, Dec 29: one account and quota for all open source experiments): capicua.detodos.workers.dev, linked from the README
 - [ ] Play on a real phone; read the Spanish text; full online match with real people

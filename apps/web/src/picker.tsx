@@ -8,7 +8,7 @@ import { FAMILY_MAX, Painting, saveStyle, TABLE_IDS, tableFor, TABLES, type Tabl
 const KINDS = ['scenes', 'flags', 'maps'] as const;
 
 function Small({ id }: { id: TableId }): JSX.Element {
-  return <span class="small-table" style={{ borderColor: TABLES[id].rim }}>{id === 'clasica' ? <Medallion /> : <Painting id={id} w={300} h={300} />}</span>;
+  return <span class="small-table" style={{ borderColor: TABLES[id].rim }}>{id === 'clasica' ? <Medallion /> : <Painting id={id} w={300} h={300} small />}</span>;
 }
 
 /** Shows the table in use and opens the whole collection. */

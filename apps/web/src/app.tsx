@@ -14,6 +14,7 @@ import { isMuted, setMuted } from './sound.ts';
 import { Mosaic, Palms, Title } from './art.tsx';
 import { getTempo, setTempo, type Tempo } from './pace.ts';
 import { TablePicker } from './picker.tsx';
+import { hideReactions, reactionsHidden } from './reactions.tsx';
 import { Table } from './table.tsx';
 import { savedStyle, tableFor } from './tables.tsx';
 import { Capicua } from './tile.tsx';
@@ -236,6 +237,7 @@ export function Menu(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; rules:
   const ref = useRef<HTMLDialogElement>(null);
   const [muted, setM] = useState(isMuted);
   const [tempo, setT] = useState(getTempo);
+  const [quiet, setQuiet] = useState(reactionsHidden);
   useEffect(() => { ref.current!.showModal(); }, []);
   return (
     <dialog class="sheet menu" ref={ref} onClose={p.onClose} aria-label={t.menu}
@@ -243,6 +245,7 @@ export function Menu(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; rules:
       <div class="sheet-body">
         {p.children}
         <Choice label={t.sound} value={muted ? 0 : 1} options={[[1, t.on], [0, t.off]]} onPick={(v) => { setMuted(!v); setM(!v); }} />
+        <Choice label={t.showReactions} value={quiet ? 0 : 1} options={[[1, t.on], [0, t.off]]} onPick={(v) => { hideReactions(!v); setQuiet(!v); }} />
         <Choice<Tempo> label={t.tempo} value={tempo} options={(['calm', 'normal', 'fast'] as const).map((x) => [x, t.tempos[x]] as const)} onPick={(x) => { setTempo(x); setT(x); }} />
         <LangSwitch {...p} />
         <h2>{t.rulesOf}</h2>
@@ -262,12 +265,17 @@ function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: Lo
   const scene = useScene(match.playback);
   const [menu, setMenu] = useState(false);
   const [style, setStyle] = useState(savedStyle);
-  useEffect(() => () => match.playback.stop(), [match]);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    match.onChat = () => bump((n) => n + 1);
+    return () => match.stop();
+  }, [match]);
   const seats = scene.view.rules.players;
   const names = seats === 2 ? [t.you, BOT_NAMES[1]!] : [t.you, ...BOT_NAMES.slice(0, seats - 1)];
   return (
     <>
       <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue paint={tableFor(style, match.setup.game)} family={style.family}
+        said={match.chat.said} onSay={(id, to) => match.say(id, to)}
         onMove={(m) => match.move(m)} onSkipDeal={() => match.playback.skipDeal()} onNext={() => match.nextHand()} onAgain={p.onAgain}
         onMenu={() => setMenu(true)} onLeave={p.onLeave} />
       {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)}>

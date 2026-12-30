@@ -1,6 +1,7 @@
 import type { Move } from '@capicua/engine';
 import { CLOSED, type Config, type Reaction, type Scored, type TableInfo, type ToClient, type ToServer } from '../../server/src/protocol.ts';
 import { Playback } from './playback.ts';
+import { Chatter } from './reactions.tsx';
 
 export type Status =
   | 'connecting' | 'open' | 'retrying'
@@ -26,7 +27,7 @@ export class OnlineTable {
   deadline: number | null = null;
   /** Seat that was just played for because its time ran out. */
   auto: number | null = null;
-  said: Record<number, Reaction> = {};
+  readonly chat = new Chatter(() => this.emit());
 
   private ws: WebSocket | null = null;
   private n = 0;
@@ -73,7 +74,7 @@ export class OnlineTable {
   }
   start(): void { this.send({ t: 'start' }); }
   sit(seat: number): void { this.send({ t: 'sit', seat }); }
-  react(id: Reaction): void { this.send({ t: 'react', id }); }
+  react(id: Reaction, to?: number): void { this.send({ t: 'react', id, ...(to === undefined ? {} : { to }) }); }
 
   leave(): void {
     this.send({ t: 'leave' });
@@ -91,6 +92,7 @@ export class OnlineTable {
     document.removeEventListener('visibilitychange', this.wake);
     window.removeEventListener('online', this.wake);
     this.playback?.stop();
+    this.chat.stop();
     this.ws?.close(1000);
   }
 
@@ -218,15 +220,7 @@ export class OnlineTable {
         this.show(last?.view.phase ?? 'play', m.left);
         break;
       }
-      case 'react': {
-        this.said = { ...this.said, [m.seat]: m.id };
-        this.later(2500, () => {
-          const { [m.seat]: gone, ...rest } = this.said;
-          if (gone) this.said = rest;
-          this.emit();
-        });
-        break;
-      }
+      case 'react': return this.chat.hear(m.seat, m.id, m.to);
     }
     this.emit();
   }

@@ -134,9 +134,11 @@ const tests = {
     const all = await table(BASE, config('venezolano'), 2);
     await start(all);
     const on = (await mover(all)) ?? all[0];
-    if (on.view.legal.length) on.send({ t: 'move', n: on.n, move: on.view.legal[0] });
-    await Promise.all(all.map((c) => c.until((x) => x.view.board.root !== null, 'a tile')));
-    await new Promise((r) => setTimeout(r, 200));
+    const n = on.n;
+    if (on.view.legal.length) on.send({ t: 'move', n, move: on.view.legal[0] });
+    // A bot may have opened the hand, so a tile on the table does not mean this move has landed.
+    await Promise.all(all.map((c) => c.until((x) => x.view.board.root !== null && x.n > n, 'the move')));
+    await mover(all);
     const before = JSON.stringify([all[0].view.board, all[0].view.mine]);
     all.forEach((c) => c.ws.close());
     await Promise.all(all.map((c) => c.done));
@@ -256,11 +258,16 @@ const tests = {
   },
   async 'reactions, heartbeat and flood'() {
     const all = await table(BASE, config('batida'), 2);
-    all[1].send({ t: 'react', id: 'wow' });
-    await all[0].until((c) => c.frames.some((f) => f.m.t === 'react' && f.m.seat === 1 && f.m.id === 'wow'), 'the reaction');
+    all[1].send({ t: 'react', id: 'risa' });
+    // Aimed at oneself or at an empty chair: nobody hears it.
+    all[1].send({ t: 'react', id: 'tomate', to: 1 });
+    all[1].send({ t: 'react', id: 'tomate', to: 0 });
+    await all[0].until((c) => c.frames.some((f) => f.m.t === 'react' && f.m.seat === 1 && f.m.id === 'tomate'), 'the reactions');
+    const heard = all[0].frames.filter((f) => f.m.t === 'react').map((f) => `${f.m.id}>${f.m.to}`).join();
+    expect(heard === 'risa>undefined,tomate>0', `heard ${heard}`);
     all[1].send('ping');
     await all[1].until((c) => c.pong, 'pong');
-    for (let i = 0; i < 450; i++) all[1].send({ t: 'react', id: 'wow' });
+    for (let i = 0; i < 450; i++) all[1].send({ t: 'react', id: 'risa' });
     expect((await all[1].done) === 4429, 'a flood was tolerated');
   },
   async 'when time runs out a tile is played, and the next turn is short'() {
