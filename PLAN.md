@@ -81,5 +81,5 @@ J: free and open source does not have to look basic. Beautiful, playful, and cle
 - [x] First deploy; matches, seats, reactions, offline install and the rate limit checked on the live site
 - [ ] Compare the Durable Objects request count in the Cloudflare dashboard with the messages sent, to settle whether 20:1 applies to the free daily cap
 - [ ] Turn on private vulnerability reporting in the repo settings (SECURITY.md relies on it)
-- [ ] Move to the Cloudflare account "OpenSource" (J, Dec 29: one account and quota for all open source experiments), then link the address from the README
+- [x] Move to the Cloudflare account "OpenSource" (J, Dec 29: one account and quota for all open source experiments): capicua.detodos.workers.dev, linked from the README
 - [ ] Play on a real phone; read the Spanish text; full online match with real people

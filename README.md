@@ -2,7 +2,7 @@
 
 Free dominoes for everyone, with no account and no ads. Play against bots, even offline, or send friends a link and play together.
 
-**[Español más abajo](#en-español)**
+**[Play now](https://capicua.detodos.workers.dev)** · **[Español más abajo](#en-español)**
 
 <p>
 <img src="docs/home.png" width="260" alt="The start page, with the name spelled out in seven dominoes">
@@ -66,7 +66,7 @@ Code: [AGPL-3.0](LICENSE). The tiles, icon and sounds were made for this project
 
 ## En español
 
-Dominó gratis para todo el mundo, sin cuenta y sin anuncios. Juega contra bots, aunque no tengas internet, o mándale un enlace a tu gente y jueguen juntos.
+Dominó gratis para todo el mundo, sin cuenta y sin anuncios. Juega contra bots, aunque no tengas internet, o mándale un enlace a tu gente y jueguen juntos. **[Jugar ahora](https://capicua.detodos.workers.dev)**
 
 Trae 17 juegos, entre ellos el dominicano, el boricua a 200 y a 500, el venezolano, el mexicano, el colombiano y el cubano. Cada mesa escoge sus reglas de la casa. [Aquí están todas las reglas](docs/REGLAS.md).
 
