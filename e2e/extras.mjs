@@ -58,6 +58,24 @@ const checks = {
     await page.waitForSelector('.hand-tile.can, .summary');
     expect(await page.evaluate(() => document.fonts.check('600 16px "Bricolage Grotesque"')), 'the font is missing offline');
   },
+  async 'a visit in the middle of a release leaves no broken copy on the phone'() {
+    let mixed = true;
+    const site = await serveBuild((path, dest) => (mixed && dest === 'empty' && /sticker-risa/.test(path) ? '/gone' : undefined));
+    const context = await browser.newContext({ ...PHONE, reducedMotion: 'reduce', locale: 'en-US' });
+    const page = await context.newPage();
+    await page.goto(site.url);
+    const kept = () => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('capicua-')).length);
+    await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !r || !(r.installing || r.waiting || r.active); });
+    expect((await kept()) === 0, 'a wrong file was saved');
+    mixed = false;
+    await page.reload();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.reload();
+    await start(page, 'block');
+    site.stop();
+  },
   async 'a chosen painting stays with no network, and others show their small copy'() {
     const { context, page } = await open('painting');
     await page.evaluate(() => navigator.serviceWorker.ready);

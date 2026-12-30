@@ -14,10 +14,12 @@ export const launch = () => chromium.launch({ channel: process.env.CI ? undefine
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
 /** Serves the built app the way Cloudflare does: unknown paths get the app, /index.html redirects to /. */
-export async function serveBuild() {
+/** `swap(path, dest)` may name another file to answer with, as happens for a moment after a release. */
+export async function serveBuild(swap = () => undefined) {
   const root = join(import.meta.dirname, '../apps/web/dist');
   const server = createServer(async (req, res) => {
-    const path = normalize(new URL(req.url, 'http://x').pathname);
+    const asked = normalize(new URL(req.url, 'http://x').pathname);
+    const path = swap(asked, req.headers['sec-fetch-dest']) ?? asked;
     if (path === '/index.html') return res.writeHead(307, { location: '/' }).end();
     const file = await readFile(join(root, path)).catch(() => null);
     res.writeHead(200, { 'content-type': file ? TYPES[extname(path)] ?? 'application/octet-stream' : 'text/html' });
