@@ -39,9 +39,14 @@ const checks = {
   async 'resume after a refresh'() {
     const { page } = await open('resume');
     await start(page, 'internacional');
-    await page.waitForSelector('.hand-tile.can');
-    await playOne(page);
-    await page.waitForSelector('.is-turn .status');
+    // Now and then the hand is blocked before the turn comes back: then play the next one.
+    for (let over = true; over;) {
+      await page.waitForSelector('.hand-tile.can');
+      await playOne(page);
+      await page.waitForSelector('.is-turn .status, .summary');
+      over = !!(await page.$('.summary'));
+      if (over) await page.click('.summary .main');
+    }
     const before = await hand(page);
     await page.reload();
     await page.click('.continue');
