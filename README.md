@@ -14,7 +14,7 @@ Free dominoes for everyone, with no account and no ads. Play against bots, even 
 - **House rules.** Each table chooses its target, bonuses and what happens in a blocked game.
 - **Decorated tables.** Fifteen painted scenes, from a coquí in the rainforest to Havana at sunset, plus flags and maps: 34 to choose from, with your family's name painted on. [See them all](docs/tables.png).
 - **Slam it.** Put a tile down quietly, or make the whole table jump.
-- **Say it with a flip-flop.** There is no chat. There are 15 reactions that act themselves out on the table: throw a chancleta, play a tiny violin, send a snail across. Anyone can turn them off.
+- **Say it with a flip-flop.** There is no chat. There are 23 reactions that act themselves out on the table: throw a chancleta, play a tiny violin, send a snail across. Eight are just for your partner, from a fist bump to "you sleep on the couch", and none of them can hint at a tile. Anyone can turn them off.
 - **English and Spanish.**
 - **Small.** About 61 KB of JavaScript, and playable by keyboard and screen reader.
 - **No tracking.** There is no analytics and there are no accounts. A table keeps the names people type and is deleted a day after everyone leaves.

@@ -140,6 +140,7 @@ const en = {
   react: 'Say something',
   toWhom: 'Who gets it?',
   toSomeone: 'For someone special',
+  toPartner: 'For your partner',
   toTable: 'For the whole table',
   showReactions: 'Reactions',
   ha: 'HA',
@@ -158,6 +159,7 @@ const en = {
   startPage: 'Start page',
   reactions: {
     chancleta: 'Flip-flop justice!', tomate: 'Boooo!', violin: 'How very sad…', beso: 'No hard feelings', cafe: 'Here, wake up', curita: 'There, there…', ojos: 'I’m watching you',
+    choque: 'That’s my partner!', abrazo: 'Come here, you', vela: 'I lit a candle for you', medalla: 'You earned this', lentes: 'Here, try looking', sofa: 'You sleep on the couch', burro: 'My back hurts from carrying you', perdon: 'My bad…',
     candela: 'I’m on fire!', risa: 'Ha ha ha!', lagrimas: 'This is abuse!', palomitas: 'Now it’s getting good', caracol: 'Sometime today?', abanico: 'That’s how it’s done, darling', gallo: 'I run this yard', corona: 'You may bow',
   },
   kinds: {
@@ -347,6 +349,7 @@ const es: Text = {
   react: 'Decir algo',
   toWhom: '¿Para quién?',
   toSomeone: 'Con cariño, para alguien',
+  toPartner: 'Para tu compañero',
   toTable: 'Para toda la mesa',
   showReactions: 'Reacciones',
   ha: 'JA',
@@ -365,6 +368,7 @@ const es: Text = {
   startPage: 'Inicio',
   reactions: {
     chancleta: '¡Chancletazo!', tomate: '¡Buuuu!', violin: 'Ay, qué pena…', beso: 'Sin rencor, mi amor', cafe: 'Toma, pa’ que despiertes', curita: 'Sana, sana…', ojos: 'Te estoy velando',
+    choque: '¡Ese es mi compañero!', abrazo: 'Ven acá, un abrazo', vela: 'Te prendí una velita', medalla: 'Te la ganaste', lentes: 'Toma, pa’ que veas', sofa: 'Hoy duermes en el sofá', burro: 'Me duele la espalda de cargarte', perdon: 'Perdón, fue sin querer…',
     candela: '¡Estoy que ardo!', risa: '¡Ja, ja, ja!', lagrimas: '¡Esto es un abuso!', palomitas: 'Se puso bueno esto', caracol: '¿Pa’ hoy o pa’ mañana?', abanico: 'Así se juega, mi amor', gallo: 'Aquí canto yo', corona: 'Saluden a la realeza',
   },
   kinds: {

@@ -265,8 +265,19 @@ const tests = {
     await all[0].until((c) => c.frames.some((f) => f.m.t === 'react' && f.m.seat === 1 && f.m.id === 'tomate'), 'the reactions');
     const heard = all[0].frames.filter((f) => f.m.t === 'react').map((f) => `${f.m.id}>${f.m.to}`).join();
     expect(heard === 'risa>undefined,tomate>0', `heard ${heard}`);
+    // The ones for a partner need teams, and reach nobody but the partner's seat.
+    all[1].send({ t: 'react', id: 'choque', to: 0 });
+    const teams = await table(BASE, config('internacional', 4), 4);
+    await start(teams);
+    teams[1].send({ t: 'react', id: 'choque', to: 2 });
+    teams[1].send({ t: 'react', id: 'choque' });
+    teams[1].send({ t: 'react', id: 'choque', to: 3 });
+    const said = (c) => c.frames.filter((f) => f.m.t === 'react').map((f) => `${f.m.id}>${f.m.to}`).join();
+    await teams[0].until((c) => said(c) !== '', 'the reaction to a partner');
+    expect(said(teams[0]) === 'choque>3', `heard ${said(teams[0])}`);
     all[1].send('ping');
     await all[1].until((c) => c.pong, 'pong');
+    expect(said(all[0]) === 'risa>undefined,tomate>0', `heard ${said(all[0])}`);
     for (let i = 0; i < 450; i++) all[1].send({ t: 'react', id: 'risa' });
     expect((await all[1].done) === 4429, 'a flood was tolerated');
   },

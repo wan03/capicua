@@ -74,7 +74,7 @@ J: free and open source does not have to look basic. Beautiful, playful, and cle
 - [x] Washing and dealing, slams, knocks on a pass, a stamp when the hand ends; drag a tile or tap it
 - [x] The player decides when to slam: press the button or hold the tile. The table shakes and the tiles jump
 - [x] 34 tables (painted scenes, flags, maps), with a family name; each player picks their own view
-- [x] 15 reactions that act themselves out, seven of them aimed at a player; an off switch; bots answer back
+- [x] 23 reactions that act themselves out, seven aimed at any player and eight only at a partner; a tray that closes; an off switch; bots answer back
 - [x] New home page, and a cement floor pattern for each game
 
 ### Needs J

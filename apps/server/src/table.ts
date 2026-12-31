@@ -5,7 +5,7 @@ import {
 } from '@capicua/engine';
 import type { Env } from './index.ts';
 import { parse } from './messages.ts';
-import { CLOSED, type Config, type Scored, type Step, type TableInfo, type ToClient, type ToServer } from './protocol.ts';
+import { CLOSED, TO_PARTNER, type Config, type Scored, type Step, type TableInfo, type ToClient, type ToServer } from './protocol.ts';
 
 interface Player {
   name: string;
@@ -183,6 +183,7 @@ export class Table extends DurableObject<Env> {
       case 'start': return !d.match && (me.seat === d.host || !this.socketAt(d.host)) ? this.deal(d, null) : undefined;
       case 'react':
         if (msg.to !== undefined && (msg.to === me.seat || msg.to >= d.config.players)) return;
+        if (TO_PARTNER.includes(msg.id as 'choque') && (!d.match?.rules.teams || msg.to !== (me.seat + 2) % 4)) return;
         return this.broadcast(() => ({ t: 'react', seat: me.seat, id: msg.id, ...(msg.to === undefined ? {} : { to: msg.to }) }));
       case 'leave': return this.leave(ws, d, me.seat);
       case 'late': return this.late(d, msg.n);

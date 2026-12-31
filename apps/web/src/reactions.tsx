@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { AIMED, REACTIONS, type Reaction } from '../../server/src/protocol.ts';
+import { AIMED, REACTIONS, TO_PARTNER, type Reaction } from '../../server/src/protocol.ts';
 import type { Text } from './i18n.ts';
 import { quick, real, still } from './pace.ts';
 import { react as noise } from './sound.ts';
@@ -12,8 +12,9 @@ const ART = Object.fromEntries(
   Object.entries(import.meta.glob<string>('./stickers/*.webp', { eager: true, query: '?url', import: 'default' }))
     .map(([path, url]) => [path.slice('./stickers/sticker-'.length, -'.webp'.length), url]),
 );
-export const isAimed = (id: Reaction): boolean => (AIMED as readonly Reaction[]).includes(id);
-const lasts = (id: Reaction): number => (id === 'caracol' ? 5600 : 3000);
+const isAimed = (id: Reaction): boolean => (AIMED as readonly Reaction[]).includes(id);
+const forPartner = (id: Reaction): boolean => (TO_PARTNER as readonly Reaction[]).includes(id);
+const lasts = (id: Reaction): number => (id === 'caracol' ? 5600 : id === 'burro' ? 3400 : 3000);
 
 let hidden = localStorage.getItem('capicua.reactions') === '0';
 export const reactionsHidden = (): boolean => hidden;
@@ -30,7 +31,8 @@ export class Chatter {
   constructor(private changed: () => void) {}
 
   hear(seat: number, id: Reaction, to?: number): void {
-    if (hidden) return;
+    // A newer version of the game may know reactions this one does not.
+    if (hidden || !REACTIONS.includes(id)) return;
     const key = ++this.key;
     this.said = { ...this.said, [seat]: { id, key, ...(to === undefined ? {} : { to }) } };
     this.changed();
@@ -57,18 +59,24 @@ export class Chatter {
 
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 
+/** The seat across from the player, when there are teams. */
+const PARTNER = 2;
+
 /** Bots have manners, but not many. */
 export class Banter {
   constructor(private chat: Chatter, private seats: number, private teams: boolean) {}
   private say(seat: number, id: Reaction, to: number, wait: number): void {
-    this.chat.later(wait, () => this.chat.hear(seat, id, isAimed(id) ? to : undefined));
+    this.chat.later(wait, () => this.chat.hear(seat, id, isAimed(id) || forPartner(id) ? to : undefined));
   }
   private chance(p: number): boolean {
     return !quick() && Math.random() < p;
   }
   /** The person at seat 0 said something. */
   answer(id: Reaction, to?: number): void {
-    if (to !== undefined) {
+    if (forPartner(id)) {
+      const kind = id === 'choque' || id === 'abrazo' || id === 'vela' || id === 'medalla';
+      if (this.chance(0.85)) this.say(PARTNER, pick(kind ? ['choque', 'abrazo', 'beso', 'abanico'] : id === 'perdon' ? ['abrazo', 'sofa', 'curita', 'burro'] : ['perdon', 'lagrimas', 'lentes', 'burro', 'ojos']), 0, 1600 + Math.random() * 900);
+    } else if (to !== undefined) {
       const kind = id === 'beso' || id === 'cafe' || id === 'curita';
       if (this.chance(0.8)) this.say(to, pick(kind ? ['beso', 'risa', 'abanico', 'ojos'] : ['chancleta', 'tomate', 'violin', 'ojos', 'risa', 'lagrimas']), 0, 1500 + Math.random() * 900);
     } else if (this.chance(0.4)) {
@@ -79,7 +87,10 @@ export class Banter {
     if (this.chance(0.3)) this.say(this.rival(), pick(['lagrimas', 'palomitas', 'ojos', 'risa']), 0, 1500);
   }
   handWon(seat: number | null): void {
-    if (seat !== null && seat !== 0 && this.chance(0.55)) this.say(seat, pick(['corona', 'abanico', 'candela', 'gallo', 'risa']), 0, 700);
+    if (seat === null) return;
+    const ours = this.teams && seat % 2 === 0;
+    if (seat !== 0 && this.chance(0.55)) this.say(seat, pick(ours ? ['choque', 'burro', 'corona', 'gallo'] : ['corona', 'abanico', 'candela', 'gallo', 'risa']), 0, 700);
+    else if (this.teams && this.chance(0.4)) this.say(PARTNER, pick(ours ? ['choque', 'medalla', 'abrazo'] : ['perdon', 'lentes', 'vela', 'sofa']), 0, 900);
   }
   private rival(): number {
     return this.teams ? pick([1, 3]) : 1 + Math.floor(Math.random() * (this.seats - 1));
@@ -92,6 +103,8 @@ interface Point { x: number; y: number }
 interface Kit {
   /** The sticker, and small things that fly around it. */
   main: HTMLElement; bits: HTMLElement[]; extra: HTMLElement;
+  /** The two fists, before they meet. */
+  fists: HTMLElement[];
   /** Whoever speaks, whoever it is meant for, and an open spot near the speaker. */
   a: Point; b: Point; c: Point; near: Point;
   w: number; h: number; s: number;
@@ -101,6 +114,12 @@ interface Kit {
 const at = (p: Point, turn = 0, size = 1): string => `translate(${p.x}px, ${p.y}px) rotate(${turn}deg) scale(${size})`;
 const off = (p: Point, x: number, y: number): Point => ({ x: p.x + x, y: p.y + y });
 const between = (p: Point, q: Point, k: number, lift = 0): Point => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k - lift });
+
+/** Halfway between two players, with room around it for both. */
+const meeting = (k: Kit): Point => {
+  const m = between(k.a, k.b, 0.5);
+  return { ...m, x: Math.max(k.s, Math.min(k.w - k.s, m.x)) };
+};
 
 /** Little things bursting out of a point. */
 function burst(k: Kit, from: Point, wait: number, reach = k.s, ms = 900): void {
@@ -185,6 +204,77 @@ const SCENES: Record<Reaction, (k: Kit) => void> = {
     show(k, k.near, beats(8, 0.2, 0.85, (i) => at(off(k.near, i % 2 ? 6 : -6, 0), i % 2 ? 11 : -9, 0.9)), 2900);
     rise(k, k.near, 400, 230);
   },
+  choque(k) {
+    const hit = 600;
+    const m = meeting(k);
+    k.fists.forEach((el, i) => {
+      const from = i ? k.b : k.a;
+      const side = i ? 1 : -1;
+      // The second fist is the first one in a mirror.
+      const t = (p: Point, size: number): string => `translate(${p.x}px, ${p.y}px) scale(${-side * size}, ${size})`;
+      k.go(el, [{ transform: t(from, 0.3), opacity: 0 }, { transform: t(off(m, side * k.s * 0.85, 0), 0.7), opacity: 1, offset: 0.55, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: t(off(m, side * k.s * 0.35, 0), 0.8), opacity: 1, offset: 0.99 }, { transform: t(m, 0.8), opacity: 0 }], hit);
+    });
+    k.go(k.main, [{ transform: at(m, 0, 0.8), opacity: 1 }, { transform: at(m, -5, 1.7), opacity: 1, offset: 0.07 }, { transform: at(m, 4, 1.25), opacity: 1, offset: 0.16 }, { transform: at(m, 0, 1.35), opacity: 1, offset: 0.24 }, { transform: at(m, 0, 1.35), opacity: 1, offset: 0.86 }, { transform: at(m, 0, 1.8), opacity: 0 }], 2200, hit);
+    burst(k, m, hit, k.s * 1.4, 1000);
+    k.shake(hit);
+  },
+  abrazo(k) {
+    const m = meeting(k);
+    k.go(k.main, [
+      { transform: at(k.a, 0, 0.3), opacity: 0 }, { transform: at(between(k.a, k.b, 0.2), -8, 0.8), opacity: 1, offset: 0.1 }, { transform: at(m, 0, 1.1), offset: 0.26 },
+      { transform: `${at(m)} scale(.95, 1.4)`, offset: 0.34 }, { transform: `${at(m, -7)} scale(1.25)`, offset: 0.44 }, { transform: `${at(m, 7)} scale(1.25)`, offset: 0.56 }, { transform: `${at(m, -7)} scale(1.25)`, offset: 0.68 }, { transform: `${at(m, 5)} scale(1.25)`, offset: 0.8 },
+      { transform: at(m, 0, 1.25), opacity: 1, offset: 0.9 }, { transform: at(off(m, 0, -20), 0, 0.4), opacity: 0 },
+    ], 2900, 0, 'ease-in-out');
+    rise(k, m, 950, 170);
+  },
+  vela(k) {
+    show(k, k.near, beats(7, 0.2, 0.85, (i) => at(k.near, i % 2 ? 2 : -2, i % 2 ? 1.12 : 1.06)), 2900);
+    k.go(k.extra, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.75, offset: 0.4 }, { opacity: 1, offset: 0.55 }, { opacity: 0.8, offset: 0.7 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], 2900);
+    rise(k, off(k.near, 0, -k.s * 0.4), 500, 260);
+  },
+  medalla(k) {
+    k.go(k.main, [
+      { transform: at(k.a, -30, 0.3), opacity: 0 }, { transform: at(between(k.a, k.b, 0.5, 30), 14, 1.5), opacity: 1, offset: 0.2 }, { transform: at(k.b, 0, 1), offset: 0.36 },
+      { transform: at(k.b, 20, 1), offset: 0.45 }, { transform: at(k.b, -15, 1), offset: 0.55 }, { transform: at(k.b, 9, 1), offset: 0.65 }, { transform: at(k.b, -4, 1), offset: 0.75 }, { transform: at(k.b, 0, 1), opacity: 1, offset: 0.9 }, { transform: at(k.b, 0, 1.3), opacity: 0 },
+    ], 2900, 0, 'ease-in-out');
+    burst(k, k.b, 1040, k.s * 1.2, 1400);
+  },
+  lentes(k) {
+    k.go(k.main, [
+      { transform: at(k.a, -40, 0.4), opacity: 0 }, { transform: at(between(k.a, k.b, 0.5, 40), 200, 1), opacity: 1, offset: 0.14 }, { transform: at(off(k.b, 0, -k.s * 0.25), 348, 0.9), offset: 0.26 }, { transform: at(k.b, 360, 0.75), offset: 0.34 },
+      { transform: at(off(k.b, 0, 8), 354, 0.75), offset: 0.48 }, { transform: at(off(k.b, 0, -3), 362, 0.8), offset: 0.55 }, { transform: at(k.b, 360, 0.75), offset: 0.6 }, { transform: at(k.b, 360, 1.25), offset: 0.7 }, { transform: at(k.b, 360, 1.25), opacity: 1, offset: 0.9 }, { transform: at(k.b, 360, 0.6), opacity: 0 },
+    ], 2900, 0, 'ease-in-out');
+    burst(k, k.b, 1950, k.s * 0.9, 800);
+  },
+  sofa(k) {
+    const hit = 620;
+    const flat = (x: number, y: number): string => `${at(k.near)} scale(${x}, ${y})`;
+    k.go(k.main, [
+      { transform: at(off(k.near, 0, -k.h * 0.8), -8, 1.2), opacity: 1, easing: 'cubic-bezier(.6,0,1,.7)' }, { transform: flat(1.2, 1.2), opacity: 1, offset: hit / 2900 }, { transform: flat(1.5, 0.75), offset: 0.27 }, { transform: flat(1.1, 1.35), offset: 0.33 }, { transform: flat(1.25, 1.15), offset: 0.39 }, { transform: flat(1.2, 1.2), offset: 0.45 },
+      { transform: flat(1.2, 1.2), opacity: 1, offset: 0.9 }, { transform: flat(0.4, 0.4), opacity: 0 },
+    ], 2900);
+    k.bits.forEach((el, i) => k.go(el, [{ transform: at(off(k.near, k.s * 0.3, -k.s * 0.3), 0, 0.4), opacity: 0 }, { transform: at(off(k.near, k.s * 0.55, -k.s * 0.65), 12, 1), opacity: 1, offset: 0.4 }, { transform: at(off(k.near, k.s * 0.75, -k.s * 1.1), -8, 1.6), opacity: 0 }], 1100, 1100 + i * 330));
+    k.shake(hit);
+  },
+  burro(k) {
+    // Uphill, one tired step at a time, from the player to the partner being carried.
+    const left = k.w * 0.12;
+    const y = Math.min(k.h - k.s * 0.6, k.h * 0.62);
+    const step = (i: number): Point => ({ x: left + ((k.w - left * 2) * i) / 12, y: y + (i % 2 ? -8 : 0) });
+    k.go(k.main, [{ transform: at(off(step(0), -k.s, 0), 0, 1), opacity: 0 }, ...beats(13, 0.08, 0.92, (i) => at(step(i), i % 2 ? -5 : 4, 1.15)), { transform: at(off(step(12), k.s, 0), 0, 1), opacity: 0 }], 3300, 0, 'ease-in-out');
+    k.bits.forEach((el, i) => {
+      const p = step(2 + i * 1.2);
+      k.go(el, [{ transform: at(off(p, 0, -k.s * 0.4), 0, 0.5), opacity: 1 }, { transform: at(off(p, -k.s * 0.4, -k.s * 0.7), 0, 1), opacity: 1, offset: 0.4 }, { transform: at(off(p, -k.s * 0.7, k.s * 0.3), 0, 0.8), opacity: 0 }], 750, 600 + i * 270);
+    });
+  },
+  perdon(k) {
+    const low = off(k.near, 0, k.s * 0.12);
+    k.go(k.main, [
+      { transform: at(k.a, 0, 0.3), opacity: 0 }, { transform: at(between(k.a, k.near, 0.4), -6, 0.8), opacity: 1, offset: 0.12 }, { transform: at(between(k.a, k.near, 0.75), 6, 0.95), offset: 0.22 }, { transform: at(k.near, 0, 1.1), offset: 0.32 },
+      { transform: `${at(low)} scale(1.15, .98)`, offset: 0.42 }, { transform: at(k.near, -7, 1.15), offset: 0.55 }, { transform: at(k.near, 7, 1.15), offset: 0.68 }, { transform: at(k.near, -4, 1.15), offset: 0.8 }, { transform: at(k.near, 0, 1.15), opacity: 1, offset: 0.9 }, { transform: at(k.near, 0, 0.4), opacity: 0 },
+    ], 2900, 0, 'ease-in-out');
+    rise(k, k.near, 1200, 240);
+  },
   candela(k) {
     show(k, k.c, beats(9, 0.2, 0.85, (i) => at(off(k.c, 0, i % 2 ? -8 : 0), i % 2 ? 5 : -5, 1.05 + (i % 2) * 0.08)));
     k.go(k.extra, [{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0.7, offset: 0.4 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], 2700);
@@ -242,10 +332,11 @@ const SCENES: Record<Reaction, (k: Kit) => void> = {
 /** What flies around each sticker. */
 const BITS: Partial<Record<Reaction, { n: number; kind: string; text?: string }>> = {
   chancleta: { n: 8, kind: 'star', text: '★' }, tomate: { n: 9, kind: 'juice' }, beso: { n: 9, kind: 'heart', text: '♥' }, cafe: { n: 6, kind: 'steam' },
-  curita: { n: 6, kind: 'heart', text: '♥' }, violin: { n: 8, kind: 'note', text: '♪' }, candela: { n: 11, kind: 'flame' }, lagrimas: { n: 12, kind: 'tear' },
+  curita: { n: 6, kind: 'heart', text: '♥' }, choque: { n: 12, kind: 'star', text: '★' }, abrazo: { n: 9, kind: 'heart', text: '♥' }, vela: { n: 7, kind: 'star', text: '✦' }, medalla: { n: 12, kind: 'star', text: '✦' },
+  lentes: { n: 6, kind: 'star', text: '✦' }, sofa: { n: 5, kind: 'zed', text: 'Z' }, burro: { n: 7, kind: 'tear' }, perdon: { n: 6, kind: 'heart', text: '♥' }, violin: { n: 8, kind: 'note', text: '♪' }, candela: { n: 11, kind: 'flame' }, lagrimas: { n: 12, kind: 'tear' },
   abanico: { n: 10, kind: 'petal' }, palomitas: { n: 16, kind: 'corn' }, risa: { n: 11, kind: 'ha' }, gallo: { n: 8, kind: 'note', text: '♫' }, corona: { n: 14, kind: 'star', text: '✦' },
 };
-const EXTRA: Partial<Record<Reaction, string>> = { candela: 'glow', lagrimas: 'flood' };
+const EXTRA: Partial<Record<Reaction, string>> = { candela: 'glow', vela: 'glow soft', lagrimas: 'flood' };
 
 function Act({ t, said, seat }: { t: Text; said: Said; seat: number }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
@@ -278,7 +369,7 @@ function Act({ t, said, seat }: { t: Text; said: Said; seat: number }): JSX.Elem
       el?.animate(frames, { duration: real(ms), delay: real(wait), easing, fill: root.contains(el) ? 'forwards' : 'none' });
     };
     SCENES[id]({
-      main, bits: [...root.querySelectorAll<HTMLElement>('.bit')], extra: root.querySelector<HTMLElement>('.extra')!, a, b, c, near, w, h, s, go,
+      main, bits: [...root.querySelectorAll<HTMLElement>('.bit')], extra: root.querySelector<HTMLElement>('.extra')!, fists: [...root.querySelectorAll<HTMLElement>('.fist')], a, b, c, near, w, h, s, go,
       shake: (wait) => {
         const who = to === undefined ? null : token(to);
         go(who, [{ translate: '0 0', rotate: '0deg' }, { translate: '-7px 3px', rotate: '-16deg' }, { translate: '7px -3px', rotate: '14deg' }, { translate: '-4px 0', rotate: '-8deg' }, { translate: '0 0', rotate: '0deg' }], 480, wait);
@@ -289,6 +380,7 @@ function Act({ t, said, seat }: { t: Text; said: Said; seat: number }): JSX.Elem
   return (
     <div class="act" ref={ref} data-still={still()} data-act={id} data-by={seat}>
       {EXTRA[id] ? <i class={`extra ${EXTRA[id]}`} /> : id === 'tomate' ? <img class="extra splat" src={ART['tomate-2']} alt="" /> : <i class="extra" hidden />}
+      {id === 'choque' && [0, 1].map((i) => <img key={i} class="fist" src={ART['choque-2']} alt="" />)}
       <img class="sticker" src={ART[id]} alt="" />
       {bits && Array.from({ length: bits.n }, (_, i) => <i key={i} class={`bit ${bits.kind}`}>{bits.kind === 'ha' ? t.ha : bits.text}</i>)}
     </div>
@@ -307,10 +399,11 @@ export function Stage({ t, said, names }: { t: Text; said: Record<number, Said>;
 }
 
 /** The button beside the hand, and the drawer of things to say. */
-export function Say(p: { t: Text; people: { seat: number; name: string; mark: string; tone: string }[]; busy: boolean; onSay: (id: Reaction, to?: number) => void }): JSX.Element {
+export function Say(p: { t: Text; people: { seat: number; name: string; mark: string; tone: string; mate: boolean }[]; busy: boolean; onSay: (id: Reaction, to?: number) => void }): JSX.Element {
   const { t } = p;
   const [open, setOpen] = useState(false);
   const [aim, setAim] = useState<Reaction | null>(null);
+  const mate = p.people.find((x) => x.mate);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -322,12 +415,13 @@ export function Say(p: { t: Text; people: { seat: number; name: string; mark: st
     p.onSay(id, to);
   };
   const choose = (id: Reaction): void => {
-    if (!isAimed(id)) say(id);
+    if (forPartner(id)) say(id, mate!.seat);
+    else if (!isAimed(id)) say(id);
     else if (p.people.length === 1) say(id, p.people[0]!.seat);
     else setAim(id);
   };
   const group = (title: string, ids: readonly Reaction[]): JSX.Element => (
-    <section><h2>{title}</h2><div class="says">
+    <section><h3>{title}</h3><div class="says">
       {ids.map((id) => <button key={id} data-say={id} onClick={() => choose(id)}><img src={ART[id]} alt="" />{t.reactions[id]}</button>)}
     </div></section>
   );
@@ -336,14 +430,15 @@ export function Say(p: { t: Text; people: { seat: number; name: string; mark: st
       <button class="small say" disabled={p.busy} aria-label={t.react} onClick={() => setOpen(true)}><img src={ART.risa} alt="" /></button>
       {open && (
         <dialog class="sheet sayings" ref={ref} onClose={() => setOpen(false)} aria-label={t.react} onClick={(e) => { if (e.target === ref.current) ref.current!.close(); }}>
+          <header class="sheet-top"><h2>{aim ? t.toWhom : t.react}</h2><button class="icon" onClick={() => ref.current!.close()} aria-label={t.close}>×</button></header>
           <div class="sheet-body">
             {aim ? (
               <div class="aim">
-                <img src={ART[aim]} alt="" /><h2>{t.toWhom}</h2>
+                <img src={ART[aim]} alt="" />
                 {p.people.map((x) => <button key={x.seat} data-tone={x.tone} data-to={x.seat} onClick={() => say(aim, x.seat)}><span class="mark">{x.mark}</span>{x.name}</button>)}
                 <button class="quiet" onClick={() => setAim(null)}>{t.back}</button>
               </div>
-            ) : <>{group(t.toSomeone, AIMED)}{group(t.toTable, REACTIONS.filter((id) => !isAimed(id)))}</>}
+            ) : <>{mate && group(t.toPartner, TO_PARTNER)}{group(t.toSomeone, AIMED)}{group(t.toTable, REACTIONS.filter((id) => !isAimed(id) && !forPartner(id)))}</>}
           </div>
         </dialog>
       )}

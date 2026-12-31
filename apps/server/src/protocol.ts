@@ -3,9 +3,11 @@ import type { BotLevel, GameEvent, GameId, Move, Overrides, View } from '@capicu
 /** Messages between the browser and a table. Shared by both sides. */
 
 export const TURN_SECONDS = [15, 30, 60, 120] as const;
-/** Reactions thrown at someone, and then the ones for the whole table. */
+/** Reactions thrown at someone. */
 export const AIMED = ['chancleta', 'tomate', 'violin', 'beso', 'cafe', 'curita', 'ojos'] as const;
-export const REACTIONS = [...AIMED, 'candela', 'risa', 'lagrimas', 'palomitas', 'caracol', 'abanico', 'gallo', 'corona'] as const;
+/** Only for the partner across the table. Everyone sees them, so none may say anything about anyone's tiles. */
+export const TO_PARTNER = ['choque', 'abrazo', 'vela', 'medalla', 'lentes', 'sofa', 'burro', 'perdon'] as const;
+export const REACTIONS = [...AIMED, ...TO_PARTNER, 'candela', 'risa', 'lagrimas', 'palomitas', 'caracol', 'abanico', 'gallo', 'corona'] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
 /** Letters and digits that cannot be mistaken for one another. */

@@ -241,7 +241,7 @@ const checks = {
         if (act.querySelector('.sticker')) window.seen[act.dataset.act] ??= { busy: document.querySelector('.say').disabled, width: document.querySelector('.felt').clientWidth };
       })).observe(document.body, { childList: true, subtree: true });
     });
-    expect(ids.length === 15, `${ids.length} reactions`);
+    expect(ids.length === 23, `${ids.length} reactions`);
     for (const id of ids) {
       if (!(await page.$('.sayings'))) await page.click('.say');
       await page.click(`[data-say=${id}]`);
@@ -261,6 +261,36 @@ const checks = {
     await page.click('[data-say=risa]');
     await page.waitForTimeout(60);
     expect(!(await page.$('.act')), 'a reaction shows after they were turned off');
+  },
+  async 'the reactions tray can be closed without saying anything, and partners only have theirs in teams'() {
+    const { page } = await open('tray');
+    await page.setViewportSize({ width: 360, height: 640 });
+    await start(page, 'dominicano');
+    await page.waitForSelector('.say:enabled');
+    const gone = () => page.waitForSelector('.sayings', { state: 'detached' });
+    const close = page.locator('.sheet-top .icon');
+    await page.click('.say');
+    await page.waitForSelector('[data-say=choque]');
+    await page.$eval('.sayings', (e) => e.scrollTo(0, e.scrollHeight));
+    const [x, tray] = [await close.boundingBox(), await page.locator('.sayings').boundingBox()];
+    expect(x.width >= 44 && x.height >= 44, `the close button is ${x.width} × ${x.height}`);
+    expect(x.y >= tray.y && x.y < tray.y + 30, 'the close button scrolls away');
+    await close.click();
+    await gone();
+    // The same while choosing who gets it.
+    await page.click('.say');
+    await page.click('[data-say=tomate]');
+    await page.waitForSelector('.aim');
+    await audit(page, 'who gets a reaction');
+    await close.click();
+    await gone();
+    expect(!(await page.$('.act[data-by="0"]')), 'closing the tray said something');
+
+    const { page: alone } = await open('tray-block');
+    await start(alone, 'block');
+    await alone.click('.say');
+    await alone.waitForSelector('[data-say=risa]');
+    expect(!(await alone.$('[data-say=choque]')), 'partner reactions with no partner');
   },
   async 'a painting gets sharp even when the picture for the other shape arrives last'() {
     const { page } = await open('late-painting', { serviceWorkers: 'block' });
