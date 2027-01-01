@@ -6,9 +6,9 @@ import { Choice, Menu, RulesList } from './app.tsx';
 import type { Lang, Text } from './i18n.ts';
 import { hasSeat, savedName, type OnlineTable } from './online.ts';
 import { useScene, type Playback } from './playback.ts';
-import { TablePicker } from './picker.tsx';
+import { TablePicker, TableSheet, type PickerProps } from './picker.tsx';
 import { Table } from './table.tsx';
-import { savedStyle, tableFor } from './tables.tsx';
+import { HOUSE, isTable, onlineStyle, savedStyle, saveOnlineStyle, tableFor } from './tables.tsx';
 
 export function NameField(p: { t: Text; value: string; onInput: (v: string) => void }): JSX.Element {
   return (
@@ -168,7 +168,9 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   const { t, online } = p;
   const scene = useScene(p.playback);
   const [menu, setMenu] = useState(false);
-  const [style, setStyle] = useState(savedStyle);
+  const [painting, setPainting] = useState(false);
+  const [style, setStyle] = useState(() => onlineStyle(online.table!.code));
+  const [mine] = useState(savedStyle);
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 500);
@@ -177,6 +179,13 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   const table = online.table!;
   const name = (i: number): string => (i === online.seat ? t.you : table.seats[i]?.name ?? BOTS[i]!);
   const names = table.seats.map((_, i) => name(i));
+  // Matches opened before the painting was kept with the table still show each player their own.
+  const { paint } = table.config;
+  const shared = isTable(paint);
+  const picker: PickerProps = {
+    t, style, house: shared ? paint : tableFor(mine, HOUSE[table.config.game]), houseName: shared ? t.hostTable : t.yourTable,
+    onStyle: (s) => { saveOnlineStyle(table.code, s); setStyle(s); },
+  };
 
   const left = online.deadline === null ? null : Math.max(0, Math.ceil((online.deadline - Date.now()) / 1000));
   // The server allows extra time for the moves to be shown; the clock starts after that.
@@ -188,12 +197,13 @@ function OnlineMatch(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; online
   return (
     <>
       <Table t={t} title={t.games[table.config.game][0]} scene={scene} names={names} away={table.seats.map((s) => s?.away ?? false)}
-        paint={tableFor(style, table.config.game)} family={style.family} said={online.chat.said} onSay={(id, to) => online.react(id, to)} clock={clock} notice={notice} canContinue={online.status === 'open'}
-        onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onLeave={p.onLeave} />
+        paint={tableFor(style, picker.house)} family={style.family} said={online.chat.said} onSay={(id, to) => online.react(id, to)} clock={clock} notice={notice} canContinue={online.status === 'open'}
+        onMove={(m) => online.move(m)} onSkipDeal={() => p.playback.skipDeal()} onNext={() => online.next()} onAgain={() => online.next()} onMenu={() => setMenu(true)} onPaint={() => setPainting(true)} onLeave={p.onLeave} />
+      {painting && <TableSheet {...picker} onClose={() => setPainting(false)} />}
       {menu && (
         <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveOnline} onLeave={p.onLeave} onClose={() => setMenu(false)}>
           <p class="facts">{t.code}: <b>{table.code}</b></p>
-          <TablePicker t={t} game={table.config.game} style={style} onStyle={setStyle} />
+          <TablePicker {...picker} />
         </Menu>
       )}
     </>

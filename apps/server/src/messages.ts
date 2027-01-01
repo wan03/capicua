@@ -1,5 +1,5 @@
 import { buildRules, isGameId, type Move } from '@capicua/engine';
-import { AIMED, NAME_MAX, REACTIONS, TO_PARTNER, TURN_SECONDS, type Config, type Reaction, type ToServer } from './protocol.ts';
+import { AIMED, NAME_MAX, REACTIONS, TABLE_IDS, TO_PARTNER, TURN_SECONDS, type Config, type Reaction, type TableId, type ToServer } from './protocol.ts';
 
 type Loose = Record<string, unknown>;
 const isObject = (x: unknown): x is Loose => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -13,16 +13,17 @@ export function cleanName(x: unknown): string {
 
 function parseConfig(x: unknown): Config | null {
   if (!isObject(x) || !isGameId(x.game) || !isObject(x.options)) return null;
-  const { players, level, turnSeconds } = x;
+  const { players, level, turnSeconds, paint } = x;
   if (level !== 'easy' && level !== 'normal') return null;
   if (!TURN_SECONDS.includes(turnSeconds as 30)) return null;
   if (![2, 3, 4].includes(players as number)) return null;
+  if (paint !== undefined && !TABLE_IDS.includes(paint as TableId)) return null;
   try {
     buildRules(x.game, players as number, x.options);
   } catch {
     return null;
   }
-  return { game: x.game, players, options: { ...x.options }, level, turnSeconds } as Config;
+  return { game: x.game, players, options: { ...x.options }, level, turnSeconds, ...(paint === undefined ? {} : { paint }) } as Config;
 }
 
 function parseMove(x: unknown): Move | null {

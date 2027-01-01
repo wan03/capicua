@@ -2,6 +2,7 @@ import type { GameId } from '@capicua/engine';
 import type { JSX } from 'preact';
 import { memo } from 'preact/compat';
 import { useId } from 'preact/hooks';
+import type { TableId } from '../../server/src/protocol.ts';
 import { MAPS } from './maps.ts';
 
 /**
@@ -143,18 +144,17 @@ export const TABLES = {
   'flag-jamaicana': inFlag('jamaicana', '#3a2412'), 'flag-colombiana': inFlag('colombiana', '#3a2412'), 'flag-venezolana': inFlag('venezolana', '#3a2412'), 'flag-panamena': inFlag('panamena', '#3a2412'),
   'map-dominicana': inMap('dominicana'), 'map-boricua': inMap('boricua'), 'map-cubana': inMap('cubana'), 'map-haitiana': inMap('haitiana'), 'map-jamaicana': inMap('jamaicana'),
   'map-mexicana': inMap('mexicana'), 'map-panamena': inMap('panamena'), 'map-colombiana': inMap('colombiana'), 'map-venezolana': inMap('venezolana'), 'map-brasilena': inMap('brasilena'),
-} satisfies Record<string, Design>;
-export type TableId = keyof typeof TABLES;
-export const TABLE_IDS = Object.keys(TABLES) as TableId[];
+} satisfies Record<TableId, Design>;
 export const isTable = (x: unknown): x is TableId => typeof x === 'string' && Object.hasOwn(TABLES, x);
 
 /** The table each game comes with, until the player picks another. */
-const HOUSE: Record<GameId, TableId> = {
+export const HOUSE: Record<GameId, TableId> = {
   dominicano: 'flag-dominicana', boricua200: 'flag-boricua', boricua500: 'garita', cubano: 'flag-cubana', venezolano: 'flag-venezolana', mexicano: 'papel',
   colombiano: 'flag-colombiana', internacional: 'clasica', jamaican: 'flag-jamaicana', haitian: 'flag-haitiana', batida: 'calzada', ponta5: 'map-brasilena',
   block: 'clasica', draw: 'playa', allFives: 'caoba', sniff: 'neon', fivesThrees: 'ron',
 };
 
+/** `house` is whatever the table comes with. */
 export interface TableStyle { id: TableId | 'house'; family: string }
 export const FAMILY_MAX = 20;
 export function savedStyle(): TableStyle {
@@ -165,7 +165,20 @@ export function saveStyle(s: TableStyle): void {
   localStorage.setItem('capicua.table', s.id);
   localStorage.setItem('capicua.family', s.family);
 }
-export const tableFor = (s: TableStyle, game: GameId): TableId => (s.id === 'house' ? HOUSE[game] : s.id);
+export const tableFor = (s: TableStyle, house: TableId): TableId => (s.id === 'house' ? house : s.id);
+
+/** What this player sees at one online table: its own painting, unless they changed it there. */
+const onlineKey = (code: string): string => `capicua.table.${code}`;
+export function onlineStyle(code: string): TableStyle {
+  const id = localStorage.getItem(onlineKey(code));
+  return { id: isTable(id) ? id : 'house', family: savedStyle().family };
+}
+export function saveOnlineStyle(code: string, s: TableStyle): void {
+  if (s.id === 'house') forgetOnlineStyle(code);
+  else localStorage.setItem(onlineKey(code), s.id);
+  localStorage.setItem('capicua.family', s.family);
+}
+export const forgetOnlineStyle = (code: string): void => localStorage.removeItem(onlineKey(code));
 
 /** The painting itself, filling the size it is given. */
 export const Painting = memo(function Painting({ id, w, h, family, small }: { id: TableId; w: number; h: number; family?: string; small?: boolean }): JSX.Element | null {

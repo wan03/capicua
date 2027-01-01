@@ -8,9 +8,9 @@ import { bounds, fitBoard, layoutBoard, type Fit, type Spot } from './layout.ts'
 import { Confetti, Medallion, Palms } from './art.tsx';
 import { PACE, paced, still } from './pace.ts';
 import type { Last, Note, Scene } from './playback.ts';
-import { Painting, TABLES, type TableId } from './tables.tsx';
+import { Painting, TABLES } from './tables.tsx';
 import { Say, Stage, type Said } from './reactions.tsx';
-import type { Reaction } from '../../server/src/protocol.ts';
+import type { Reaction, TableId } from '../../server/src/protocol.ts';
 import { TileArt, TileSvg } from './tile.tsx';
 import type { Text } from './i18n.ts';
 
@@ -36,6 +36,8 @@ export interface TableProps {
   onNext: () => void;
   onAgain: () => void;
   onMenu: () => void;
+  /** Shows a button to change the painting. */
+  onPaint?: () => void;
   onLeave: () => void;
   children?: ComponentChildren;
 }
@@ -95,6 +97,7 @@ export function Table(p: TableProps): JSX.Element {
       <header class="bar">
         <button class="icon" onClick={p.onMenu} aria-label={t.menu}><MenuIcon /></button>
         <Scores t={t} v={v} people={people} title={p.title} main />
+        {p.onPaint && <button class="icon paint" onClick={p.onPaint} aria-label={t.changeTable} title={t.changeTable}><PaintIcon /></button>}
       </header>
 
       <Felt t={t} scene={scene} people={people} picked={picked} arms={arms} from={from} asked={asked} paint={p.paint} family={p.family}
@@ -183,6 +186,13 @@ function Finale({ t, scene, people }: { t: Text; scene: Scene; people: Person[] 
 
 const SlamIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 1l2.2 6 5.6-3.2-2.4 6L23 12l-5.6 2.2 2.4 6-5.6-3.2L12 23l-2.2-6-5.6 3.2 2.4-6L1 12l5.6-2.2-2.4-6L9.8 7z" fill="currentColor" /></svg>
+);
+
+const PaintIcon = () => (
+  <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+    <path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.1-1 1.8-2.1-.4-1.5.5-2.7 2-2.7H18a3 3 0 0 0 3-3C21 7.2 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+    <circle cx="7.6" cy="12.4" r="1.5" fill="#ffbe3d" /><circle cx="10" cy="8" r="1.5" fill="#6fe0dc" /><circle cx="14.9" cy="8" r="1.5" fill="#ff8f73" />
+  </svg>
 );
 
 const MenuIcon = () => (

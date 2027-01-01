@@ -101,12 +101,32 @@ const tests = {
     }
   },
   async 'bad settings are refused'() {
-    for (const c of [config('nope'), config('dominicano', 3), { ...config('block'), players: undefined }, config('block', 4, { options: { target: 3 } }), config('block', 4, { turnSeconds: 1 }), config('block', 4, { level: 'x' })]) {
+    for (const c of [config('nope'), config('dominicano', 3), { ...config('block'), players: undefined }, config('block', 4, { options: { target: 3 } }), config('block', 4, { turnSeconds: 1 }), config('block', 4, { level: 'x' }),
+      ...['nope', 'house', '', '__proto__', 'constructor', 7, null, ['ron'], { id: 'ron' }].map((paint) => config('block', 4, { paint }))]) {
       const x = new Client(BASE, 'new');
       await x.open;
       x.send({ t: 'create', name: 'x', config: c });
       expect((await x.done) === 4400, `accepted ${JSON.stringify(c)}`);
     }
+  },
+  async 'the painting its creator chose reaches everyone, whenever they arrive'() {
+    const all = await table(BASE, config('mexicano', 4, { paint: 'tortuga' }), 2);
+    await start(all);
+    const late = new Client(BASE, all[0].code);
+    await late.open;
+    late.send({ t: 'join', name: 'late' });
+    await late.until((c) => c.table, 'a seat during the hand');
+    // With nobody connected, only the database remembers.
+    [...all, late].forEach((c) => c.ws.close());
+    await Promise.all([...all, late].map((c) => c.done));
+    const back = new Client(BASE, all[1].code);
+    await back.open;
+    back.send({ t: 'join', name: 'P1', token: all[1].token });
+    await back.until((c) => c.table && c.view, 'the table');
+    for (const c of [...all, late, back]) expect(c.table.config.paint === 'tortuga', `someone was shown ${c.table.config.paint}`);
+    // Pages from before this existed do not send one.
+    const [old] = await table(BASE, config('block'), 1);
+    expect(!('paint' in old.table.config), 'a painting was made up');
   },
   async 'a lost connection gets its seat and hand back'() {
     const all = await table(BASE, config('dominicano'), 3);

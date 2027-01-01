@@ -1,5 +1,5 @@
 import type { GameId, Rules, ScoreKind } from '@capicua/engine';
-import type { TableId } from './tables.tsx';
+import type { TableId } from '../../server/src/protocol.ts';
 
 export type Lang = 'en' | 'es';
 
@@ -17,6 +17,7 @@ const en = {
   changeTable: 'Change the table',
   pickTable: 'Pick your table',
   houseTable: 'The one for this game',
+  hostTable: 'The one this table opened with',
   family: 'Name painted on the table',
   familyHint: 'The Martínez family',
   done: 'Done',
@@ -227,6 +228,7 @@ const es: Text = {
   changeTable: 'Cambiar la mesa',
   pickTable: 'Elige tu mesa',
   houseTable: 'La de este juego',
+  hostTable: 'La que se puso al abrir la mesa',
   family: 'Nombre pintado en la mesa',
   familyHint: 'Familia Martínez',
   done: 'Listo',

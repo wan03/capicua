@@ -95,6 +95,92 @@ const tests = {
     await again.click('.menu .actions button:not(.main)');
     await again.waitForSelector('.home');
   },
+  async 'everyone sees the table its creator chose, and may change only their own'() {
+    const paint = (page) => page.getAttribute('.felt', 'data-paint');
+    const shows = (page, id) => page.waitForSelector(`.felt[data-paint=${id}]`, { timeout: 60_000 });
+    const pick = async (page, id) => {
+      await page.click('.bar .paint');
+      await page.click(`[data-table=${id}]`);
+      await page.click('.tables .main');
+      await page.waitForSelector('.tables', { state: 'detached' });
+    };
+    const saved = (page) => page.evaluate(() => localStorage.getItem('capicua.table'));
+    const likes = (page, id) => page.evaluate((x) => localStorage.setItem('capicua.table', x), id);
+
+    const ana = await phone('ana5');
+    await ana.click('[data-game=internacional]');
+    await ana.click('.table-now');
+    await ana.fill('[name=family]', 'Familia Ana');
+    await ana.click('[data-table=tortuga]');
+    await ana.click('.tables .main');
+    await ana.click('.setup .back');
+    const code = await create(ana, 'Ana', 'internacional', 120);
+    const luis = await phone('luis5', `/t/${code}`);
+    await likes(luis, 'flag-cubana');
+    await luis.reload();
+    await join(luis, 'Luis');
+    await ana.click('.lobby .actions .main');
+    await Promise.all([shows(ana, 'tortuga'), shows(luis, 'tortuga')]);
+    expect((await ana.textContent('.cloth')).includes('Familia Ana'), 'the name is not on its own table');
+    expect(!(await luis.textContent('.cloth')).includes('Familia Ana'), 'the name reached another phone');
+    await audit(luis, 'online table with its paint button');
+
+    // Someone who arrives during the hand waits in the lobby and sees the table when it ends.
+    const eva = await phone('eva5', `/t/${code}`);
+    await likes(eva, 'neon');
+    await eva.reload();
+    await join(eva, 'Eva');
+
+    await pick(luis, 'habana');
+    await shows(luis, 'habana');
+    await luis.click('.bar .paint');
+    await audit(luis, 'changing an online table');
+    await shot(luis, 'paint-picker');
+    await luis.click('.tables .main');
+    await Promise.all([shot(ana, 'paint-ana'), shot(luis, 'paint-luis')]);
+    expect((await paint(ana)) === 'tortuga', 'the change reached another phone');
+    await Promise.all([ana, luis].map((p) => p.reload()));
+    await Promise.all([shows(luis, 'habana'), shows(ana, 'tortuga')]);
+    expect((await saved(luis)) === 'flag-cubana', 'the change was kept for other games');
+    // The first card goes back to what everyone else sees.
+    await pick(luis, 'house');
+    await shows(luis, 'tortuga');
+    await pick(luis, 'habana');
+
+    await Promise.all([ana, luis].map((p) => autoplay(p, remote ? 200 : 4)));
+    await shows(eva, 'tortuga');
+    expect((await paint(luis)) === 'habana' && (await paint(ana)) === 'tortuga', 'the tables changed on their own');
+
+    // Bot games still have the player's own table, and no extra button.
+    await luis.goto(`${SITE}/?speed=2000`);
+    await luis.click('.hero-side button:not(.join button)');
+    await shows(luis, 'flag-cubana');
+    expect(!(await luis.$('.bar .paint')), 'a bot game has the online button');
+  },
+  async 'the paint button fits beside four separate scores'() {
+    const ana = await phone('ana6');
+    await create(ana, 'Ana', 'block', 120);
+    await ana.click('.lobby .actions .main');
+    await ana.waitForSelector('.bar .paint');
+    expect((await ana.$$('.bar dd')).length === 4, 'this game does not have four scores');
+    for (const [width, height] of [[320, 600], [360, 640], [375, 700], [430, 900], [740, 360], [1280, 800]]) {
+      await ana.setViewportSize({ width, height });
+      const over = await ana.evaluate(() => {
+        for (const e of document.querySelectorAll('.bar dd')) e.textContent = '188';
+        const boxes = ['.bar .icon', '.scores-title', '.bar dl > :first-child', '.bar dl > :last-child', '.bar .paint', '.felt'].map((x) => {
+          const range = document.createRange();
+          // The words of the title, not the space kept for them.
+          range.selectNodeContents(document.querySelector(x));
+          const hidden = x === '.scores-title' && document.querySelector(x).clientWidth < 2;
+          return { x, r: hidden ? new DOMRect() : (x === '.scores-title' ? range : document.querySelector(x)).getBoundingClientRect() };
+        });
+        return boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.r.x < b.r.right - 1 && b.r.x < a.r.right - 1 && a.r.y < b.r.bottom - 1 && b.r.y < a.r.bottom - 1).map((b) => `${a.x} and ${b.x}`));
+      });
+      await shot(ana, `bar-${width}`);
+      expect(over.length === 0, `at ${width}: ${over.join(', ')} overlap`);
+      expect(await ana.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `at ${width}: the page is too wide`);
+    }
+  },
   async 'time runs out'() {
     const ana = await phone('ana3');
     const code = await create(ana, 'Ana', 'mexicano', 15);

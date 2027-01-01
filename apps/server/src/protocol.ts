@@ -15,12 +15,22 @@ export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
 export const NAME_MAX = 16;
 
+/** Every table there is a painting for, in the order they are offered. */
+export const TABLE_IDS = [
+  'clasica', 'ron', 'garita', 'playa', 'casitas', 'carnaval', 'coqui', 'gallo', 'flamboyan', 'papel', 'calzada', 'caoba', 'neon', 'musica', 'habana', 'tortuga',
+  'flag-dominicana', 'flag-boricua', 'flag-cubana', 'flag-haitiana', 'flag-jamaicana', 'flag-colombiana', 'flag-venezolana', 'flag-panamena',
+  'map-dominicana', 'map-boricua', 'map-cubana', 'map-haitiana', 'map-jamaicana', 'map-mexicana', 'map-panamena', 'map-colombiana', 'map-venezolana', 'map-brasilena',
+] as const;
+export type TableId = (typeof TABLE_IDS)[number];
+
 export interface Config {
   game: GameId;
   players: 2 | 3 | 4;
   options: Overrides;
   level: BotLevel;
   turnSeconds: (typeof TURN_SECONDS)[number];
+  /** The painting its creator chose. Matches opened before this existed do not have one. */
+  paint?: TableId;
 }
 
 export type ToServer =

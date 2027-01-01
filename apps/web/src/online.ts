@@ -2,6 +2,7 @@ import type { Move } from '@capicua/engine';
 import { CLOSED, type Config, type Reaction, type Scored, type TableInfo, type ToClient, type ToServer } from '../../server/src/protocol.ts';
 import { Playback } from './playback.ts';
 import { Chatter } from './reactions.tsx';
+import { forgetOnlineStyle } from './tables.tsx';
 
 export type Status =
   | 'connecting' | 'open' | 'retrying'
@@ -15,6 +16,11 @@ const ENDED: Partial<Record<number, Status>> = {
 
 const tokenKey = (code: string): string => `capicua.seat.${code}`;
 export const hasSeat = (code: string): boolean => localStorage.getItem(tokenKey(code)) !== null;
+/** Gives up the seat, and the painting chosen for that table. */
+function forget(code: string): void {
+  localStorage.removeItem(tokenKey(code));
+  forgetOnlineStyle(code);
+}
 export const savedName = (): string => localStorage.getItem('capicua.name') ?? '';
 
 /** One player's connection to an online table. */
@@ -79,7 +85,7 @@ export class OnlineTable {
   leave(): void {
     this.send({ t: 'leave' });
     // Without a connection the table never hears it, so keep the seat for the link to return to.
-    if (this.code && this.ws?.readyState === WebSocket.OPEN) localStorage.removeItem(tokenKey(this.code));
+    if (this.code && this.ws?.readyState === WebSocket.OPEN) forget(this.code);
     this.stop();
   }
   /** Drops the connection but keeps the seat. */
@@ -124,7 +130,7 @@ export class OnlineTable {
       clearTimeout(this.pongTimer);
       const ended = ENDED[e.code];
       if (ended) {
-        if (ended === 'missing' && this.code) localStorage.removeItem(tokenKey(this.code));
+        if (ended === 'missing' && this.code) forget(this.code);
         return this.set(ended);
       }
       if (opened) this.retry();

@@ -16,7 +16,7 @@ import { getTempo, setTempo, type Tempo } from './pace.ts';
 import { TablePicker } from './picker.tsx';
 import { hideReactions, reactionsHidden } from './reactions.tsx';
 import { Table } from './table.tsx';
-import { savedStyle, tableFor } from './tables.tsx';
+import { HOUSE, savedStyle, saveStyle, tableFor, type TableStyle } from './tables.tsx';
 import { Capicua } from './tile.tsx';
 
 const GROUPS: { key: keyof Text['groups']; games: GameId[] }[] = [
@@ -201,6 +201,12 @@ export function RuleOptions(p: { t: Text; game: GameId; players: number; options
   );
 }
 
+/** The table this player likes, kept for every game on this device. */
+function useStyle(): [TableStyle, (s: TableStyle) => void] {
+  const [style, set] = useState(savedStyle);
+  return [style, (s) => { saveStyle(s); set(s); }];
+}
+
 function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void; onPlay: (s: Setup) => void; onCreate: (name: string, c: Config) => void }): JSX.Element {
   const { t, game } = p;
   const counts = GAMES[game].counts;
@@ -208,7 +214,7 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
   const [level, setLevel] = useState<BotLevel>('normal');
   const [options, setOptions] = useState<Overrides>({});
   const [online, setOnline] = useState(false);
-  const [style, setStyle] = useState(savedStyle);
+  const [style, setStyle] = useStyle();
   const [name, place] = t.games[game];
   return (
     <main class="setup">
@@ -223,8 +229,8 @@ function SetupScreen(p: { t: Text; lang: Lang; game: GameId; onBack: () => void;
         <button class="main" onClick={() => p.onPlay({ game, players, options, level })}>{t.playBots}</button>
         <button aria-expanded={online} onClick={() => setOnline(!online)}>{t.playOnline}</button>
       </div>
-      {online && <CreateForm t={t} onCreate={(who, turnSeconds) => p.onCreate(who, { game, players: players as Config['players'], options, level, turnSeconds })} />}
-      <TablePicker t={t} game={game} style={style} onStyle={setStyle} />
+      {online && <CreateForm t={t} onCreate={(who, turnSeconds) => p.onCreate(who, { game, players: players as Config['players'], options, level, turnSeconds, paint: tableFor(style, HOUSE[game]) })} />}
+      <TablePicker t={t} house={HOUSE[game]} houseName={t.houseTable} style={style} onStyle={setStyle} />
       <details><summary>{t.options}</summary><RuleOptions t={t} game={game} players={players} options={options} onChange={setOptions} /></details>
       <h2>{t.howItWorks}</h2>
       <RulesList rules={buildRules(game, players, options)} lang={p.lang} />
@@ -264,7 +270,7 @@ function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: Lo
   const { t, match } = p;
   const scene = useScene(match.playback);
   const [menu, setMenu] = useState(false);
-  const [style, setStyle] = useState(savedStyle);
+  const [style, setStyle] = useStyle();
   const [, bump] = useState(0);
   useEffect(() => {
     match.onChat = () => bump((n) => n + 1);
@@ -274,12 +280,12 @@ function BotTable(p: { t: Text; lang: Lang; onLang: (l: Lang) => void; match: Lo
   const names = seats === 2 ? [t.you, BOT_NAMES[1]!] : [t.you, ...BOT_NAMES.slice(0, seats - 1)];
   return (
     <>
-      <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue paint={tableFor(style, match.setup.game)} family={style.family}
+      <Table t={t} title={t.games[match.setup.game][0]} scene={scene} names={names} canContinue paint={tableFor(style, HOUSE[match.setup.game])} family={style.family}
         said={match.chat.said} onSay={(id, to) => match.say(id, to)}
         onMove={(m) => match.move(m)} onSkipDeal={() => match.playback.skipDeal()} onNext={() => match.nextHand()} onAgain={p.onAgain}
         onMenu={() => setMenu(true)} onLeave={p.onLeave} />
       {menu && <Menu t={t} lang={p.lang} onLang={p.onLang} rules={scene.view.rules} note={t.leaveAsk} onLeave={p.onLeave} onClose={() => setMenu(false)}>
-        <TablePicker t={t} game={match.setup.game} style={style} onStyle={setStyle} />
+        <TablePicker t={t} house={HOUSE[match.setup.game]} houseName={t.houseTable} style={style} onStyle={setStyle} />
       </Menu>}
     </>
   );
